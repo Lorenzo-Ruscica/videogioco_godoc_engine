@@ -1,0 +1,86 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/world/procedural_facility_generator.gd" id="2_proc_gen"]
+[ext_resource type="Script" path="res://scripts/electrical/power_grid_manager.gd" id="3_grid_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="Shader" path="res://assets/shaders/helmet_visor.gdshader" id="5_retro_shader"]
+[ext_resource type="Script" path="res://scripts/world/light_system.gd" id="6_light_sys"]
+[ext_resource type="Script" path="res://scripts/world/noise_bus.gd" id="7_noise_bus"]
+[ext_resource type="Script" path="res://scripts/world/facility_navigator.gd" id="8_nav"]
+[ext_resource type="Script" path="res://scripts/entities/entity_director.gd" id="9_director"]
+
+[sub_resource type="Environment" id="Environment_industrial"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 1
+ambient_light_energy = 0.0
+reflected_light_source = 1
+tonemap_mode = 3
+tonemap_exposure = 1.08
+ssao_enabled = true
+ssao_radius = 0.65
+ssao_intensity = 1.15
+ssao_light_affect = 0.25
+glow_enabled = true
+glow_intensity = 0.42
+glow_bloom = 0.06
+glow_blend_mode = 1
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.022
+volumetric_fog_albedo = Color(0.02, 0.03, 0.05, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
+shader = ExtResource("5_retro_shader")
+shader_parameter/shock_glitch = 0.0
+shader_parameter/downed_pulse = 0.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_industrial")
+
+[node name="ProceduralFacilityGenerator" type="Node3D" parent="."]
+script = ExtResource("2_proc_gen")
+
+[node name="FacilityGeometry" type="Node3D" parent="."]
+
+[node name="PowerGridManager" type="Node3D" parent="."]
+script = ExtResource("3_grid_mgr")
+
+[node name="LightSystem" type="Node3D" parent="."]
+script = ExtResource("6_light_sys")
+
+[node name="NoiseBus" type="Node3D" parent="."]
+script = ExtResource("7_noise_bus")
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+script = ExtResource("8_nav")
+
+[node name="EntityDirector" type="Node3D" parent="."]
+script = ExtResource("9_director")
+
+[node name="Entities" type="Node3D" parent="."]
+
+[node name="Electrical" type="Node3D" parent="."]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Players" type="Node3D" parent="."]
+
+[node name="Player" parent="Players" instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.08, 2.2)
+items_drop_container_path = NodePath("../../Props")
+
+[node name="PostProcessLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="RetroQuad" type="ColorRect" parent="PostProcessLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_retro")

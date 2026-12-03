@@ -1,0 +1,81 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/ombra_statica.gd" id="1_ombra"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.34
+height = 2.1
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_torso"]
+radius = 0.22
+height = 1.1
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.2
+height = 0.48
+
+[sub_resource type="BoxMesh" id="BoxMesh_eye"]
+size = Vector3(0.16, 0.04, 0.05)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_arm"]
+radius = 0.065
+height = 1.15
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_leg"]
+radius = 0.08
+height = 1.0
+
+[node name="OmbraStatica" type="CharacterBody3D"]
+collision_layer = 32
+collision_mask = 3
+script = ExtResource("1_ombra")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="TorsoMesh" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 0.996195, 0.0871557, 0, -0.0871557, 0.996195, 0, 1.38, 0)
+mesh = SubResource("CapsuleMesh_torso")
+
+[node name="HeadPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, -0.06)
+
+[node name="HeadMesh" type="MeshInstance3D" parent="VisualRoot/HeadPivot"]
+mesh = SubResource("SphereMesh_head")
+
+[node name="EyeSlitMesh" type="MeshInstance3D" parent="VisualRoot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -0.17)
+mesh = SubResource("BoxMesh_eye")
+
+[node name="LeftArmPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.29, 1.72, 0)
+
+[node name="ArmMesh" type="MeshInstance3D" parent="VisualRoot/LeftArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="RightArmPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.29, 1.72, 0)
+
+[node name="ArmMesh" type="MeshInstance3D" parent="VisualRoot/RightArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="LeftLegPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.92, 0)
+
+[node name="LegMesh" type="MeshInstance3D" parent="VisualRoot/LeftLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+mesh = SubResource("CapsuleMesh_leg")
+
+[node name="RightLegPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.92, 0)
+
+[node name="LegMesh" type="MeshInstance3D" parent="VisualRoot/RightLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+mesh = SubResource("CapsuleMesh_leg")
+
+[node name="DroneAudio" type="AudioStreamPlayer3D" parent="."]

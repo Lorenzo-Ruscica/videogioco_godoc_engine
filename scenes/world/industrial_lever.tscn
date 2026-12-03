@@ -1,0 +1,34 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/industrial_lever.gd" id="1_lever"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="PackedScene" path="res://assets/models/props/Lever.glb" id="3_lever_glb"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/Light_Square.glb" id="4_light_glb"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(0.55, 0.65, 0.75)
+
+[node name="IndustrialLever" type="Node3D"]
+script = ExtResource("1_lever")
+
+[node name="LeverModel" parent="." instance=ExtResource("3_lever_glb")]
+
+[node name="StatusFixture" parent="." instance=ExtResource("4_light_glb")]
+transform = Transform3D(0.45, 0, 0, 0, 0, -0.45, 0, 0.45, 0, 0, 0.38, -0.22)
+
+[node name="StatusOmni" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, -0.05)
+light_color = Color(1, 0.164706, 0.164706, 1)
+light_energy = 1.1
+omni_range = 2.4
+
+[node name="Interactable" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_interactable")
+highlight_meshes = Array[NodePath]([NodePath("../LeverModel")])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, -0.05)
+shape = SubResource("BoxShape3D_interact")

@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/electrical/watt_gauge_3d.gd" id="1_gauge"]
+[ext_resource type="Script" path="res://scripts/world/light_fixture.gd" id="2_light_fix"]
+[ext_resource type="PackedScene" path="res://assets/models/electrical/Details_Cylinder.glb" id="3_dial"]
+[ext_resource type="PackedScene" path="res://assets/models/electrical/Details_Arrow.glb" id="4_needle"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/Light_Square.glb" id="5_led"]
+
+[node name="WattGauge3D" type="Node3D"]
+script = ExtResource("1_gauge")
+
+[node name="DialBody" parent="." instance=ExtResource("3_dial")]
+
+[node name="NeedlePivot" type="Node3D" parent="."]
+transform = Transform3D(-0.34202, -0.939693, 0, 0.939693, -0.34202, 0, 0, 0, 1, 0, 0, 0.2)
+
+[node name="NeedleMesh" parent="NeedlePivot" instance=ExtResource("4_needle")]
+transform = Transform3D(1.1, 0, 0, 0, 0, -1.1, 0, 1.1, 0, 0, 0.04, 0)
+
+[node name="LedGreen" parent="." instance=ExtResource("5_led")]
+transform = Transform3D(0.22, 0, 0, 0, 0, -0.22, 0, 0.22, 0, -0.14, -0.24, 0.1)
+script = ExtResource("2_light_fix")
+lamp_color = Color(0, 0.901961, 0.462745, 1)
+emission_energy = 2.4
+lit_on_start = true
+
+[node name="LedAmber" parent="." instance=ExtResource("5_led")]
+transform = Transform3D(0.22, 0, 0, 0, 0, -0.22, 0, 0.22, 0, 0, -0.24, 0.1)
+script = ExtResource("2_light_fix")
+lamp_color = Color(1, 0.701961, 0, 1)
+emission_energy = 2.4
+lit_on_start = false
+
+[node name="LedRed" parent="." instance=ExtResource("5_led")]
+transform = Transform3D(0.22, 0, 0, 0, 0, -0.22, 0, 0.22, 0, 0.14, -0.24, 0.1)
+script = ExtResource("2_light_fix")
+lamp_color = Color(1, 0.164706, 0.164706, 1)
+emission_energy = 2.6
+lit_on_start = false

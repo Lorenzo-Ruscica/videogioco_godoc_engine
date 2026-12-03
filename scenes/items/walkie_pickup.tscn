@@ -1,0 +1,56 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/walkie_talkie.gd" id="1_walkie"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="PackedScene" path="res://assets/models/items/Radio.glb" id="3_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(0.24, 0.3, 0.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(0.36, 0.4, 0.24)
+
+[sub_resource type="SphereMesh" id="SphereMesh_led"]
+radius = 0.016
+height = 0.032
+
+[node name="WalkiePickup" type="RigidBody3D"]
+collision_layer = 8
+collision_mask = 11
+mass = 0.9
+script = ExtResource("1_walkie")
+item_id = "walkie_talkie"
+grip_position = Vector3(0, -0.14, 0)
+grip_rotation_degrees = Vector3(10, -25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(0.14, 0, 0, 0, 0.14, 0, 0, 0, 0.14, 0, 0, 0)
+
+[node name="StatusLedMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.055, 0.285, 0.045)
+mesh = SubResource("SphereMesh_led")
+
+[node name="StatusLedLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.055, 0.295, 0.085)
+light_color = Color(0.105882, 0.478431, 0.262745, 1)
+light_energy = 0.14
+omni_range = 0.55
+
+[node name="StaticAudio" type="AudioStreamPlayer3D" parent="."]
+
+[node name="SquelchAudio" type="AudioStreamPlayer3D" parent="."]
+
+[node name="Interactable" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_interactable")
+highlight_meshes = Array[NodePath]([NodePath("../Model")])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+shape = SubResource("BoxShape3D_interact")

@@ -1,0 +1,114 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/dynamo_flashlight.gd" id="1_dynamo"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="PackedScene" path="res://assets/models/items/Torch.glb" id="3_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(0.11, 0.11, 0.36)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(0.24, 0.24, 0.46)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_housing"]
+albedo_color = Color(0.11, 0.13, 0.17, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_frame"]
+material = SubResource("StandardMaterial3D_housing")
+size = Vector3(0.028, 0.01, 0.098)
+
+[sub_resource type="BoxMesh" id="BoxMesh_led"]
+size = Vector3(0.018, 0.008, 0.022)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal"]
+albedo_color = Color(0.24, 0.27, 0.32, 1)
+roughness = 0.72
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_axle"]
+material = SubResource("StandardMaterial3D_metal")
+top_radius = 0.007
+bottom_radius = 0.007
+height = 0.016
+
+[sub_resource type="BoxMesh" id="BoxMesh_arm"]
+material = SubResource("StandardMaterial3D_metal")
+size = Vector3(0.008, 0.052, 0.012)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_knob"]
+top_radius = 0.009
+bottom_radius = 0.009
+height = 0.024
+
+[node name="FlashlightPickup" type="RigidBody3D"]
+collision_layer = 8
+collision_mask = 11
+mass = 1.0
+script = ExtResource("1_dynamo")
+item_id = "dynamo_torch"
+grip_position = Vector3(-0.02, -0.02, -0.02)
+grip_rotation_degrees = Vector3(8, 6, -4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.055, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(0.14, 0, 0, 0, 0, 0.14, 0, -0.14, 0, 0, 0.055, 0)
+
+[node name="BeamLight" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.055, -0.2)
+visible = false
+light_color = Color(1, 0.956863, 0.823529, 1)
+light_energy = 3.2
+shadow_enabled = true
+spot_range = 15.0
+spot_angle = 33.0
+
+[node name="SpineGauge" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.106, 0.04)
+
+[node name="GaugeFrame" type="MeshInstance3D" parent="SpineGauge"]
+mesh = SubResource("BoxMesh_frame")
+
+[node name="BatteryLed1" type="MeshInstance3D" parent="SpineGauge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, 0.032)
+mesh = SubResource("BoxMesh_led")
+
+[node name="BatteryLed2" type="MeshInstance3D" parent="SpineGauge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, 0)
+mesh = SubResource("BoxMesh_led")
+
+[node name="BatteryLed3" type="MeshInstance3D" parent="SpineGauge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, -0.032)
+mesh = SubResource("BoxMesh_led")
+
+[node name="CrankPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.052, 0.055, 0.05)
+
+[node name="CrankAxle" type="MeshInstance3D" parent="CrankPivot"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_axle")
+
+[node name="CrankArm" type="MeshInstance3D" parent="CrankPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.006, 0.025, 0)
+mesh = SubResource("BoxMesh_arm")
+
+[node name="CrankKnob" type="MeshInstance3D" parent="CrankPivot"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, -0.018, 0.046, 0)
+mesh = SubResource("CylinderMesh_knob")
+
+[node name="CrankAudio" type="AudioStreamPlayer3D" parent="."]
+
+[node name="ClickAudio" type="AudioStreamPlayer3D" parent="."]
+
+[node name="Interactable" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_interactable")
+highlight_meshes = Array[NodePath]([NodePath("../Model")])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+shape = SubResource("BoxShape3D_interact")

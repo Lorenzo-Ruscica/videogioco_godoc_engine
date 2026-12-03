@@ -1,0 +1,37 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/electrical/fuse_socket.gd" id="1_fuse_sock"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/world/light_fixture.gd" id="3_light_fix"]
+[ext_resource type="PackedScene" path="res://assets/models/electrical/Details_Output.glb" id="4_bay"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/Light_Square.glb" id="5_led"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(0.42, 0.44, 0.28)
+
+[node name="FuseSocket" type="Node3D"]
+script = ExtResource("1_fuse_sock")
+
+[node name="BayModel" parent="." instance=ExtResource("4_bay")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+
+[node name="FuseMount" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.02, 0.14)
+
+[node name="StatusLed" parent="." instance=ExtResource("5_led")]
+transform = Transform3D(0.26, 0, 0, 0, 0, -0.26, 0, 0.26, 0, 0, 0.21, 0.04)
+script = ExtResource("3_light_fix")
+lamp_color = Color(0, 0.901961, 0.462745, 1)
+emission_energy = 2.4
+lit_on_start = false
+
+[node name="Interactable" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_interactable")
+highlight_meshes = Array[NodePath]([NodePath("../BayModel")])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.08)
+shape = SubResource("BoxShape3D_interact")

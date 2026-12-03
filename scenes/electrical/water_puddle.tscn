@@ -1,0 +1,57 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/electrical/water_puddle.gd" id="1_puddle"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_puddle"]
+height = 0.5
+radius = 1.65
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_arc"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.05
+emission_ring_radius = 1.25
+emission_ring_inner_radius = 0.2
+direction = Vector3(0, 1, 0)
+spread = 65.0
+initial_velocity_min = 1.4
+initial_velocity_max = 3.2
+gravity = Vector3(0, -6.0, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arc"]
+albedo_color = Color(0.25098, 0.768627, 1, 1)
+emission_enabled = true
+emission = Color(0.25098, 0.768627, 1, 1)
+emission_energy_multiplier = 3.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_arc"]
+material = SubResource("StandardMaterial3D_arc")
+size = Vector3(0.03, 0.03, 0.03)
+
+[node name="WaterPuddle" type="Area3D"]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("1_puddle")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+shape = SubResource("CylinderShape3D_puddle")
+
+[node name="PuddleMesh" type="MeshInstance3D" parent="."]
+
+[node name="ArcSparks" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+emitting = false
+amount = 24
+lifetime = 0.4
+explosiveness = 0.2
+process_material = SubResource("ParticleProcessMaterial_arc")
+draw_pass_1 = SubResource("BoxMesh_arc")
+
+[node name="ArcLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
+visible = false
+light_color = Color(0.25098, 0.768627, 1, 1)
+light_energy = 1.8
+omni_range = 3.5

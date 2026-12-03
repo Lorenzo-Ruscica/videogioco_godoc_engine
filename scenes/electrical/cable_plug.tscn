@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/electrical/cable_plug.gd" id="1_plug"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="PackedScene" path="res://assets/models/electrical/Battery_Small.glb" id="3_body"]
+[ext_resource type="PackedScene" path="res://assets/models/electrical/Details_Output_Small.glb" id="4_tip"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(0.14, 0.14, 0.24)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(0.28, 0.28, 0.34)
+
+[node name="CablePlug" type="RigidBody3D"]
+collision_layer = 8
+collision_mask = 11
+mass = 0.8
+script = ExtResource("1_plug")
+item_id = "cable_plug"
+grip_position = Vector3(0, -0.02, -0.04)
+grip_rotation_degrees = Vector3(0, 0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.02)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Model" parent="." instance=ExtResource("3_body")]
+transform = Transform3D(0.38, 0, 0, 0, 0, 0.38, 0, -0.38, 0, 0, 0, 0.1)
+
+[node name="TipCollar" parent="Model" instance=ExtResource("4_tip")]
+transform = Transform3D(1.8, 0, 0, 0, 0, -1.8, 0, 1.8, 0, 0, 0.44, 0)
+
+[node name="CableAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.12)
+
+[node name="Interactable" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_interactable")
+highlight_meshes = Array[NodePath]([NodePath("../Model")])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.02)
+shape = SubResource("BoxShape3D_interact")
