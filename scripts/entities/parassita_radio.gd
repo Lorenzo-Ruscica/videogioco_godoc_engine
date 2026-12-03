@@ -16,36 +16,40 @@ const EYE_COLOR := Color("#AEEA00")
 
 var ai_state: AiState = AiState.STALK_DARK
 
-var _eye_mat: StandardMaterial3D
 var _lure_cooldown: float = 6.5
 var _lure_active_timer: float = 0.0
 var _patrol_target: Vector3 = Vector3.ZERO
 var _anim_clock: float = 0.0
 
-@onready var eye_mesh: MeshInstance3D = $VisualRoot/HeadPivot/RadioEyeMesh
-@onready var head_pivot: Node3D = $VisualRoot/HeadPivot
+@onready var antenna_pivot: Node3D = $VisualRoot/AntennaPivot
 @onready var mimic_audio: AudioStreamPlayer3D = $MimicAudio
 
 
 func _ready() -> void:
 	super._ready()
-	_eye_mat = _create_eye_material(EYE_COLOR, 2.6)
-	if is_instance_valid(eye_mesh):
-		eye_mesh.set_surface_override_material(0, _eye_mat)
+	_setup_entity_visuals(
+		Color("#151C16"),
+		Color("#212B22"),
+		EYE_COLOR,
+		2.8,
+		PackedStringArray(["eye"])
+	)
 	if is_instance_valid(mimic_audio):
 		mimic_audio.stream = DiegeticAudioSynth.get_parasite_mimic_clip()
 		mimic_audio.max_distance = 18.0
 		mimic_audio.unit_size = 2.5
 		mimic_audio.volume_db = -6.0
+	_play_loop_anim("Idle", 1.0)
 	_pick_ambush_dark_cell()
 
 
 func _physics_process(delta: float) -> void:
 	_anim_clock += delta
+	_tick_action_lock(delta)
 	_apply_gravity(delta)
 	_lure_cooldown = maxf(0.0, _lure_cooldown - delta)
 
-	var lit_now: bool = is_instance_valid(_light_system) and _light_system.is_hit_by_direct_light(global_position + Vector3(0.0, 1.1, 0.0), 0.09)
+	var lit_now: bool = is_instance_valid(_light_system) and _light_system.is_hit_by_direct_light(global_position + Vector3(0.0, 1.0, 0.0), 0.09)
 	var close_player: PlayerController = _find_nearest_player(3.8)
 
 	if lit_now or is_instance_valid(close_player):
@@ -53,7 +57,7 @@ func _physics_process(delta: float) -> void:
 		_lure_active_timer = 0.0
 		var threat_pos: Vector3 = close_player.global_position if is_instance_valid(close_player) else global_position
 		_process_retreat(delta, threat_pos)
-		_update_visuals()
+		_update_visuals(Vector2(velocity.x, velocity.z).length())
 		return
 
 	# Charge lure faster when hearing radio TX or loud sounds
@@ -70,12 +74,12 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		move_and_slide()
-		_update_visuals()
+		_update_visuals(0.0)
 		return
 
 	if _lure_cooldown <= 0.0:
 		_trigger_lure_broadcast()
-		_update_visuals()
+		_update_visuals(0.0)
 		return
 
 	ai_state = AiState.STALK_DARK
@@ -87,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	var reached: bool = _follow_current_path(delta, patrol_speed * mult, true)
 	if reached or global_position.distance_to(_patrol_target) < 1.2:
 		_pick_ambush_dark_cell()
-	_update_visuals()
+	_update_visuals(Vector2(velocity.x, velocity.z).length())
 
 
 func _trigger_lure_broadcast() -> void:
@@ -142,11 +146,25 @@ func _pick_ambush_dark_cell() -> void:
 		_recompute_path_to(_patrol_target, true)
 
 
-func _update_visuals() -> void:
-	if is_instance_valid(_eye_mat):
+func _update_visuals(horiz_speed: float) -> void:
+	for eye_mat: StandardMaterial3D in _accent_materials:
 		if ai_state == AiState.LURE_BROADCAST:
-			_eye_mat.emission_energy_multiplier = 3.8 + 1.4 * absf(sin(_anim_clock * 24.0))
+			eye_mat.emission_energy_multiplier = 3.8 + 1.8 * absf(sin(_anim_clock * 24.0))
 		else:
-			_eye_mat.emission_energy_multiplier = 2.0
-	if is_instance_valid(head_pivot):
-		head_pivot.rotation.z = sin(_anim_clock * 3.1) * 0.14
+			eye_mat.emission_energy_multiplier = 2.4
+
+	if is_instance_valid(antenna_pivot):
+		if ai_state == AiState.LURE_BROADCAST:
+			antenna_pivot.rotation.y += 0.14
+			antenna_pivot.rotation.z = sin(_anim_clock * 16.0) * 0.18
+		else:
+			antenna_pivot.rotation.z = sin(_anim_clock * 2.8) * 0.08
+
+	if ai_state == AiState.LURE_BROADCAST:
+		_play_loop_anim("Shoot", 1.2)
+	elif ai_state == AiState.RETREAT:
+		_play_loop_anim("Run", 1.5)
+	elif horiz_speed > 0.2:
+		_play_loop_anim("Walk", 1.1)
+	else:
+		_play_loop_anim("Idle", 1.0)

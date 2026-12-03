@@ -12,6 +12,7 @@ const DIRS_CARDINAL: Array[Vector2i] = [
 
 var _cell_zone: Dictionary = {}
 var _door_edges: Dictionary = {}
+var _blocked_cells: Dictionary = {}
 var _neighbors: Dictionary = {}
 
 
@@ -40,6 +41,7 @@ func is_walkable_cell(cell: Vector2i) -> bool:
 func rebuild_from_layout(layout: Dictionary) -> Dictionary:
 	_cell_zone = (layout.get("cell_zone", {}) as Dictionary).duplicate()
 	_door_edges = (layout.get("door_edges", {}) as Dictionary).duplicate()
+	_blocked_cells = (layout.get("blocked_nav_cells", {}) as Dictionary).duplicate()
 	_neighbors.clear()
 
 	var vertices := PackedVector3Array()
@@ -50,6 +52,8 @@ func rebuild_from_layout(layout: Dictionary) -> Dictionary:
 
 	for cell_var: Variant in _cell_zone.keys():
 		var c := cell_var as Vector2i
+		if _blocked_cells.has(c):
+			continue
 		var wx: float = float(c.x) * CELL_SIZE
 		var wz: float = float(c.y) * CELL_SIZE
 		var base_idx: int = vertices.size()
@@ -64,7 +68,7 @@ func rebuild_from_layout(layout: Dictionary) -> Dictionary:
 		var zone_a: int = int(_cell_zone[c])
 		for d: Vector2i in DIRS_CARDINAL:
 			var nb := c + d
-			if not _cell_zone.has(nb):
+			if not _cell_zone.has(nb) or _blocked_cells.has(nb):
 				continue
 			var zone_b: int = int(_cell_zone[nb])
 			if zone_a == zone_b or _door_edges.has(_edge_key(c, nb)):
@@ -76,6 +80,8 @@ func rebuild_from_layout(layout: Dictionary) -> Dictionary:
 
 	for cell_var: Variant in _cell_zone.keys():
 		var c := cell_var as Vector2i
+		if _blocked_cells.has(c):
+			continue
 		var b_idx: int = int(cell_corners[c])
 		var nw: int = b_idx + 0
 		var ne: int = b_idx + 1
@@ -106,12 +112,14 @@ func rebuild_from_layout(layout: Dictionary) -> Dictionary:
 
 
 func _nearest_valid_cell(target_cell: Vector2i) -> Vector2i:
-	if _cell_zone.has(target_cell):
+	if _cell_zone.has(target_cell) and not _blocked_cells.has(target_cell):
 		return target_cell
 	var best_cell := target_cell
 	var best_d2: int = 99999999
 	for cell_var: Variant in _cell_zone.keys():
 		var c := cell_var as Vector2i
+		if _blocked_cells.has(c):
+			continue
 		var dx: int = c.x - target_cell.x
 		var dy: int = c.y - target_cell.y
 		var d2: int = dx * dx + dy * dy
@@ -211,6 +219,8 @@ func pick_dark_cells(
 	var candidates: Array[Vector3] = []
 	for cell_var: Variant in _cell_zone.keys():
 		var c := cell_var as Vector2i
+		if _blocked_cells.has(c):
+			continue
 		var z_id: int = int(_cell_zone[c])
 		if z_id == 2:
 			continue

@@ -18,13 +18,13 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 ---
 
 ## 2. Decisioni Stilistiche & Feedback Utente Consolidati
-- **Asset 3D:** modelli low-poly CC0 Quaternius già inclusi in `assets/models/` (`ATTRIBUTION.md`). **Non sostituire gli asset esistenti.**
+- **Asset 3D:** modelli low-poly CC0 Quaternius inclusi in `assets/models/` (`ATTRIBUTION.md`, 63 file `.glb` tra cui i 4 rig animati in `assets/models/entities/` e i moduli extra `Modular Sci-Fi` / `Cyberpunk`). **Non rimuovere o sostituire gli asset esistenti.**
 - **Stile Visivo Approvato:** rendering **cel/toon morbido + outline 3D stile *Content Warning* / *PEAK***:
-  - `assets/shaders/cw_toon_surface.gdshader` applicato a runtime da `scripts/main.gd` su tutti i materiali non emissivi.
+  - `assets/shaders/cw_toon_surface.gdshader` applicato a runtime da `scripts/main.gd` su tutti i materiali non emissivi (inclusi gli override corporei delle entità).
   - `assets/shaders/cw_depth_normal_outline.gdshader` su `Player/Head/Camera3D/OutlinePostQuad` (legge `hint_depth_texture` linearizzata Reversed-Z + `hint_normal_roughness_texture`, zero cerchi di banding sul pavimento, zero linee nelle aree a buio assoluto).
   - **Scartato dall'utente:** niente bordi neri tipo maschera casco agli angoli dello schermo e niente distorsione fisheye (`helmet_visor.gdshader` si limita a `discard` durante il gameplay normale e applica solo `shock_glitch` / `downed_pulse`).
 - **Buio Assoluto (`0.0`):** nelle aree non illuminate la luce ambiente è `0.0` (nero pieno `#000000`).
-- **Mappa Procedurale:** l'impianto è generato proceduralmente ogni round su griglia `4m × 4m` (~`100–115` macro-celle, ~`1600–1800 m²`, `10` stanze, `2` anelli di corridoi).
+- **Mappa Procedurale:** l'impianto è generato proceduralmente ogni round su griglia `4m × 4m` (~`150–170` macro-celle, ~`2400–2700 m²`, **`15` stanze** scelte tra **`14` archetipi distinti**, fino a `3` anelli di corridoi, pavimenti corridoio dedicati, condotti a soffitto e finestre interne di osservazione).
 
 ---
 
@@ -55,14 +55,15 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
   - `scripts/items/dynamo_flashlight.gd` (`scenes/items/flashlight_pickup.tscn`) & `battery_pack_item.gd`: `3` LED fisici sul dorso, manovella animata, sfarfallio sotto il `22%`.
   - `scripts/items/walkie_talkie.gd` (`scenes/items/walkie_pickup.tscn`): LED di stato fisico, interferenze vicino a generatori accesi (`11.5m`), taglio su stordimento/abbattimento, esca del Parassita Radio.
   - `scripts/world/light_system.gd` & `scripts/world/noise_bus.gd`: esposizione luminosa deterministica e propagazione rumori entrambi con raycast Layer `1` sui muri.
-- **Impianto Procedurale & Entità nel Buio (Fase 4):**
-  - `scripts/world/procedural_facility_generator.gd`: genera `SpawnBay`, `CentralHub`, `3 Substation`, `StorageBay`, `FloodedChamber`, `TurbineHall`, corridoi ad anello e pericoli.
-  - `scripts/world/facility_navigator.gd` (`NavigationRegion3D`): `NavigationMesh` saldata + A* attraverso porte evitando la luce.
-  - `scripts/entities/dark_entity_base.gd` & `entity_director.gd`: Layer `6` (`Entities`), spawn solo a luminosità zero (`>= 16m` dallo spawn), supporto `set_frenzy_mode(bool)` già pronto per la Fase 5, rilevamento collegamenti HV errati (`SovraccaricoAnomaly`).
-  - `scripts/entities/ombra_statica.gd` (`scenes/entities/ombra_statica.tscn`)
-  - `scripts/entities/mangiacavi.gd` (`scenes/entities/mangiacavi.tscn`)
-  - `scripts/entities/sovraccarico_anomaly.gd` (`scenes/entities/sovraccarico_anomaly.tscn`)
-  - `scripts/entities/parassita_radio.gd` (`scenes/entities/parassita_radio.tscn`)
+- **Impianto Procedurale & Entità nel Buio (Fase 4 + Overhaul Asset/Stanze):**
+  - `scripts/world/procedural_facility_generator.gd`: genera **14 archetipi di stanze distinti** (`SpawnBay`, `CentralHub`, `3 Substation` con 3 varianti visive, `TurbineHall`, `FloodedChamber`, `StorageBay`, `CryoPodChamber`, `ServerDataVault`, `LaserTestingLab`, `HazmatGasStorage`, `CommsRelayRoom`, `ReactorCoolantPlant` con ripetitore elettrico `CoolantRelay`, `MaintenanceWorkshop`, `ContainmentCell`), corridoi con `FloorTile_Double_Hallway.glb` / `Cable_Long.glb`, finestre interne `Window_Wall_SideA.glb` e pericoli.
+  - `scripts/world/facility_navigator.gd` (`NavigationRegion3D`): `NavigationMesh` saldata + A* attraverso porte evitando la luce, con supporto `blocked_nav_cells` per i macchinari centrali nelle stanze `3x3`.
+  - `scripts/entities/dark_entity_base.gd` & `entity_director.gd`: Layer `6` (`Entities`), spawn solo a luminosità zero (`>= 16m` dallo spawn), supporto `set_frenzy_mode(bool)` già pronto per la Fase 5, rilevamento collegamenti HV errati (`SovraccaricoAnomaly`), gestione materiali multi-superficie e `AnimationPlayer` scheletrico.
+  - **Tutte le 4 entità usano veri modelli `.glb` CC0 Quaternius riggati e animati (ZERO primitive):**
+    - `scripts/entities/ombra_statica.gd` (`scenes/entities/ombra_statica.tscn` — `Enemy_Large.glb`, occhio `#FF1744`, congelamento posa `speed_scale = 0.0` alla luce)
+    - `scripts/entities/mangiacavi.gd` (`scenes/entities/mangiacavi.tscn` — `Spider.glb`, occhi `#00E5FF`, animazioni `Spider_Walk`/`Spider_Attack`)
+    - `scripts/entities/sovraccarico_anomaly.gd` (`scenes/entities/sovraccarico_anomaly.tscn` — `Enemy_Flying.glb`, nucleo arco `#E040FB`)
+    - `scripts/entities/parassita_radio.gd` (`scenes/entities/parassita_radio.tscn` — `Enemy_2Legs.glb` + `Radio.glb` + `Antenna_2.glb`, occhio `#AEEA00`)
 
 ---
 

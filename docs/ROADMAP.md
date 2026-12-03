@@ -30,11 +30,13 @@
 - `LightSystem` deterministico (distanza + cono spotlight + occlusione raycast Layer 1) e `NoiseBus` spaziale con attenuazione attraverso i muri collegato a passi/atterraggi, manovella dinamo, walkie-talkie, leve, strappo cavi, salvavita e lancio oggetti.
 
 ### Fase 4 — Entità & AI nel Buio `[x] Completata`
-- `FacilityNavigator` (`NavigationRegion3D` con `NavigationMesh` saldata sui moduli + pathfinder A* che instrada attraverso porte e corridoi bui) e spawn/movimento delle entità su Layer `6` (`Entities`) limitato a zone a luminosità zero.
-- **Ombra Statica** (`OmbraStatica` con occhio rosso `#FF1744`): pattuglia e caccia al buio su segnali `NoiseBus`/`LightSystem`, si blocca istantaneamente se illuminata e manda `DOWNED` i giocatori al buio.
-- **Mangiacavi** (`Mangiacavi` con nucleo ciano `#00E5FF`): fugge dai giocatori e dalla luce, punta a cavi/prese al buio e li scollega danneggiando l'isolamento con scintille.
-- **Sovraccarico** (`SovraccaricoAnomaly`): anomalia elettrica ad alta tensione generata da collegamenti errati (`HighVoltageSocket` `380V` su ciabatte/utenze standard o loop uscita-uscita) che viaggia lungo il cavo fino a esplodere al terminale con stun a area.
-- **Parassita Radio** (`ParassitaRadio` base AI con occhio/antenna `#AEEA00`): intercetta i suoni e trasmette esche vocali sintetiche sia dal buio sia dentro i walkie-talkie attivi, fuggendo se illuminato.
+- `FacilityNavigator` (`NavigationRegion3D` con `NavigationMesh` saldata sui moduli, supporto `blocked_nav_cells` per macchinari centrali `3x3` e pathfinder A* attraverso porte e corridoi bui) e spawn/movimento delle entità su Layer `6` (`Entities`) limitato a zone a luminosità zero.
+- **Entità con modelli 3D `.glb` CC0 Quaternius riggati e animati (ZERO primitive):**
+  - **Ombra Statica** (`OmbraStatica` — `Enemy_Large.glb`, occhio rosso `#FF1744`): pattuglia e caccia al buio con animazioni `Idle`/`Walk`/`Run`/`Attack`, si congela istantaneamente a metà passo se illuminata e manda `DOWNED` i giocatori al buio.
+  - **Mangiacavi** (`Mangiacavi` — `Spider.glb`, occhi ciano `#00E5FF`): fugge dai giocatori e dalla luce con `Spider_Walk`, punta a cavi/prese al buio e li scollega con `Spider_Attack` danneggiando l'isolamento con scintille.
+  - **Sovraccarico** (`SovraccaricoAnomaly` — `Enemy_Flying.glb`, arco `#E040FB`): anomalia elettrica ad alta tensione generata da collegamenti errati (`HighVoltageSocket` `380V` su ciabatte/utenze standard o loop uscita-uscita) che viaggia lungo il cavo fino a esplodere al terminale con stun ad area.
+  - **Parassita Radio** (`ParassitaRadio` — `Enemy_2Legs.glb` + `Radio.glb` + `Antenna_2.glb`, occhio `#AEEA00`): intercetta i suoni e trasmette esche vocali sintetiche sia dal buio sia dentro i walkie-talkie attivi, fuggendo se illuminato.
+- **Overhaul Generatore Procedurale (14 archetipi di stanze):** `SpawnBay`, `CentralHub`, `3 Substation` (3 sotto-varianti visive), `TurbineHall`, `FloodedChamber`, `StorageBay`, `CryoPodChamber`, `ServerDataVault`, `LaserTestingLab`, `HazmatGasStorage`, `CommsRelayRoom`, `ReactorCoolantPlant` (con ripetitore `CoolantRelay`), `MaintenanceWorkshop`, `ContainmentCell`, più corridoi con pavimenti/condotti dedicati e finestre interne di osservazione (`Window_Wall_SideA.glb`).
 
 ### Fase 5 — Loop Completo di Partita & Impianto Industriale
 - Mappa modulare completa: Spawn (furgone/ascensore) → Sala Generatore → Settori/Cabine con zone allagate → Sala Turbina Centrale.

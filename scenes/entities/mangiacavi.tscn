@@ -1,20 +1,10 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/entities/mangiacavi.gd" id="1_mangiacavi"]
+[ext_resource type="PackedScene" path="res://assets/models/entities/Spider.glb" id="2_spider"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_body"]
-radius = 0.34
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-radius = 0.2
-height = 0.78
-
-[sub_resource type="SphereMesh" id="SphereMesh_mandible"]
-radius = 0.1
-height = 0.2
-
-[sub_resource type="BoxMesh" id="BoxMesh_leg"]
-size = Vector3(0.32, 0.06, 0.07)
+radius = 0.36
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_gnaw"]
 direction = Vector3(0, 1, -1)
@@ -44,42 +34,11 @@ shape = SubResource("SphereShape3D_body")
 
 [node name="VisualRoot" type="Node3D" parent="."]
 
-[node name="BodyMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.32, 0)
-mesh = SubResource("CapsuleMesh_body")
-
-[node name="MandibleCoreMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, -0.38)
-mesh = SubResource("SphereMesh_mandible")
-
-[node name="LegRoot" type="Node3D" parent="VisualRoot"]
-
-[node name="LegL1" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, -0.26, 0.22, -0.22)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="LegR1" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0.26, 0.22, -0.22)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="LegL2" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, -0.28, 0.22, 0)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="LegR2" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0.28, 0.22, 0)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="LegL3" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, -0.26, 0.22, 0.22)
-mesh = SubResource("BoxMesh_leg")
-
-[node name="LegR3" type="MeshInstance3D" parent="VisualRoot/LegRoot"]
-transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0.26, 0.22, 0.22)
-mesh = SubResource("BoxMesh_leg")
+[node name="SpiderModel" parent="VisualRoot" instance=ExtResource("2_spider")]
+transform = Transform3D(-0.19, 0, 0, 0, 0.19, 0, 0, 0, -0.19, 0, 0, 0)
 
 [node name="GnawSparks" type="GPUParticles3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, -0.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, -0.45)
 emitting = false
 amount = 20
 lifetime = 0.3

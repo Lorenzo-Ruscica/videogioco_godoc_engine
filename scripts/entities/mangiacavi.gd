@@ -18,34 +18,37 @@ const MANDIBLE_COLOR := Color("#00E5FF")
 
 var ai_state: AiState = AiState.PATROL_DARK
 
-var _mandible_mat: StandardMaterial3D
 var _target_cable: PowerCable = null
 var _target_plug: CablePlug = null
 var _gnaw_timer: float = 0.0
 var _patrol_target: Vector3 = Vector3.ZERO
 var _anim_clock: float = 0.0
 
-@onready var mandible_mesh: MeshInstance3D = $VisualRoot/MandibleCoreMesh
-@onready var leg_root: Node3D = $VisualRoot/LegRoot
 @onready var gnaw_sparks: GPUParticles3D = $GnawSparks
 @onready var gnaw_audio: AudioStreamPlayer3D = $GnawAudio
 
 
 func _ready() -> void:
 	super._ready()
-	_mandible_mat = _create_eye_material(MANDIBLE_COLOR, 2.8)
-	if is_instance_valid(mandible_mesh):
-		mandible_mesh.set_surface_override_material(0, _mandible_mat)
+	_setup_entity_visuals(
+		Color("#101A24"),
+		Color("#1A2A3A"),
+		MANDIBLE_COLOR,
+		3.0,
+		PackedStringArray(["material.001", "eye"])
+	)
 	if is_instance_valid(gnaw_audio):
 		gnaw_audio.stream = DiegeticAudioSynth.get_cable_gnaw_loop()
 		gnaw_audio.max_distance = 11.0
 		gnaw_audio.unit_size = 2.0
 		gnaw_audio.volume_db = -8.0
+	_play_loop_anim("Idle", 1.0)
 	_pick_dark_patrol()
 
 
 func _physics_process(delta: float) -> void:
 	_anim_clock += delta
+	_tick_action_lock(delta)
 	_apply_gravity(delta)
 
 	var nearest_player: PlayerController = _find_close_player(flee_player_distance)
@@ -56,7 +59,7 @@ func _physics_process(delta: float) -> void:
 		_stop_gnawing_fx()
 		var threat_pos: Vector3 = nearest_player.global_position if is_instance_valid(nearest_player) else global_position
 		_process_flee(delta, threat_pos)
-		_animate_legs(Vector2(velocity.x, velocity.z).length())
+		_update_visual_anim(Vector2(velocity.x, velocity.z).length())
 		return
 
 	var mult: float = 1.25 if frenzy_mode else 1.0
@@ -87,7 +90,7 @@ func _physics_process(delta: float) -> void:
 		_stop_gnawing_fx()
 		_process_patrol(delta, patrol_speed * mult)
 
-	_animate_legs(Vector2(velocity.x, velocity.z).length())
+	_update_visual_anim(Vector2(velocity.x, velocity.z).length())
 
 
 func _find_close_player(max_dist: float) -> PlayerController:
@@ -199,13 +202,18 @@ func _pick_dark_patrol() -> void:
 		_recompute_path_to(_patrol_target, true)
 
 
-func _animate_legs(horiz_speed: float) -> void:
-	if not is_instance_valid(leg_root):
-		return
-	var amp: float = clampf(horiz_speed * 0.12, 0.0, 0.45)
-	var idx: int = 0
-	for child: Node in leg_root.get_children():
-		if child is Node3D:
-			var side_sign: float = 1.0 if (idx % 2 == 0) else -1.0
-			(child as Node3D).rotation.z = sin(_anim_clock * 18.0 + float(idx) * 1.1) * amp * side_sign
-			idx += 1
+func _update_visual_anim(horiz_speed: float) -> void:
+	for eye_mat: StandardMaterial3D in _accent_materials:
+		if ai_state == AiState.GNAW_CABLE:
+			eye_mat.emission_energy_multiplier = 3.2 + 2.0 * absf(sin(_anim_clock * 28.0))
+		else:
+			eye_mat.emission_energy_multiplier = 2.8
+
+	if ai_state == AiState.GNAW_CABLE:
+		_play_loop_anim("Attack", 1.5)
+	elif ai_state == AiState.FLEE_PLAYER:
+		_play_loop_anim("Walk", 2.2)
+	elif horiz_speed > 0.2:
+		_play_loop_anim("Walk", 1.35)
+	else:
+		_play_loop_anim("Idle", 1.0)

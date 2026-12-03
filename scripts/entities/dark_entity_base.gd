@@ -2,7 +2,7 @@ class_name DarkEntityBase
 extends CharacterBody3D
 
 const GRAVITY_DEFAULT: float = 9.8
-const VOID_COLOR := Color("#05070D")
+const VOID_COLOR := Color("#121620")
 
 var frenzy_mode: bool = false
 
@@ -15,6 +15,10 @@ var _path_index: int = 0
 var _path_recalc_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
+var _anim_player: AnimationPlayer = null
+var _accent_materials: Array[StandardMaterial3D] = []
+var _action_lock_timer: float = 0.0
+
 
 func _ready() -> void:
 	collision_layer = 32
@@ -22,7 +26,7 @@ func _ready() -> void:
 	add_to_group("dark_entities")
 	_rng.randomize()
 	_resolve_services()
-	_apply_void_silhouette()
+	_resolve_animation_player()
 
 
 func _resolve_services() -> void:
@@ -40,10 +44,20 @@ func _resolve_services() -> void:
 		_navigator = nav_node as FacilityNavigator
 
 
-func _create_void_material() -> StandardMaterial3D:
+func _resolve_animation_player() -> void:
+	var vis: Node = get_node_or_null("VisualRoot")
+	if vis == null:
+		return
+	var players: Array[Node] = vis.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty() and players[0] is AnimationPlayer:
+		_anim_player = players[0] as AnimationPlayer
+
+
+func _create_body_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = VOID_COLOR
-	mat.roughness = 0.96
+	mat.albedo_color = color
+	mat.roughness = 0.78
+	mat.metallic = 0.18
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return mat
@@ -59,18 +73,114 @@ func _create_eye_material(color: Color, energy: float) -> StandardMaterial3D:
 	return mat
 
 
-func _apply_void_silhouette() -> void:
-	var void_mat: StandardMaterial3D = _create_void_material()
+func _setup_entity_visuals(
+	body_primary: Color,
+	body_secondary: Color,
+	emissive_color: Color,
+	emissive_energy: float,
+	emissive_mat_keys: PackedStringArray = PackedStringArray(["eye", "eyes"])
+) -> Array[StandardMaterial3D]:
+	_accent_materials.clear()
 	var vis: Node = get_node_or_null("VisualRoot")
 	if vis == null:
-		return
+		return _accent_materials
+
+	var primary_mat: StandardMaterial3D = _create_body_material(body_primary)
+	var secondary_mat: StandardMaterial3D = _create_body_material(body_secondary)
+	var accent_mat: StandardMaterial3D = _create_eye_material(emissive_color, emissive_energy)
+	var used_accent := false
+
 	for node: Node in vis.find_children("*", "MeshInstance3D", true, false):
-		if node is MeshInstance3D:
-			var mesh_node := node as MeshInstance3D
-			var n_str: String = String(mesh_node.name)
-			if n_str.contains("Eye") or n_str.contains("Core") or n_str.contains("Led"):
-				continue
-			mesh_node.set_surface_override_material(0, void_mat)
+		if not (node is MeshInstance3D):
+			continue
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null:
+			continue
+		var surf_count: int = mesh_node.mesh.get_surface_count()
+		for surf_idx: int in range(surf_count):
+			var base_mat: Material = mesh_node.mesh.surface_get_material(surf_idx)
+			var mat_name: String = ""
+			if base_mat != null:
+				mat_name = base_mat.resource_name.to_lower()
+			var is_emissive := false
+			for key: String in emissive_mat_keys:
+				if mat_name == key.to_lower() or mat_name.contains(key.to_lower()):
+					is_emissive = true
+					break
+			if is_emissive:
+				mesh_node.set_surface_override_material(surf_idx, accent_mat)
+				used_accent = true
+			elif mat_name.contains("edge") or mat_name.contains("main2") or mat_name.contains("accent"):
+				mesh_node.set_surface_override_material(surf_idx, secondary_mat)
+			else:
+				mesh_node.set_surface_override_material(surf_idx, primary_mat)
+
+	if used_accent:
+		_accent_materials.append(accent_mat)
+	return _accent_materials
+
+
+func _resolve_anim_name(keyword: String) -> StringName:
+	if not is_instance_valid(_anim_player):
+		_resolve_animation_player()
+	if not is_instance_valid(_anim_player):
+		return &""
+	var key_low: String = keyword.to_lower()
+	var exact_match: StringName = &""
+	var suffix_match: StringName = &""
+	var partial_match: StringName = &""
+	for anim_name: StringName in _anim_player.get_animation_list():
+		var s: String = String(anim_name)
+		var s_low: String = s.to_lower()
+		if s_low == key_low:
+			exact_match = anim_name
+			break
+		if s_low.ends_with("|" + key_low) or s_low.ends_with("_" + key_low):
+			if suffix_match == &"" or s.length() < String(suffix_match).length():
+				suffix_match = anim_name
+		elif s_low.contains(key_low):
+			if partial_match == &"" or s.length() < String(partial_match).length():
+				partial_match = anim_name
+	if exact_match != &"":
+		return exact_match
+	if suffix_match != &"":
+		return suffix_match
+	return partial_match
+
+
+func _play_loop_anim(keyword: String, speed: float = 1.0) -> void:
+	if not is_instance_valid(_anim_player):
+		_resolve_animation_player()
+	if not is_instance_valid(_anim_player):
+		return
+	if _action_lock_timer > 0.0 and speed > 0.0:
+		return
+	_anim_player.speed_scale = speed
+	if speed <= 0.0:
+		return
+	var resolved: StringName = _resolve_anim_name(keyword)
+	if resolved == &"":
+		return
+	if not _anim_player.is_playing() or _anim_player.current_animation != resolved:
+		_anim_player.play(resolved, 0.15)
+
+
+func _play_action_anim(keyword: String, speed: float = 1.25, lock_duration: float = 0.65) -> void:
+	if not is_instance_valid(_anim_player):
+		_resolve_animation_player()
+	if not is_instance_valid(_anim_player):
+		return
+	var resolved: StringName = _resolve_anim_name(keyword)
+	if resolved == &"":
+		return
+	_action_lock_timer = lock_duration
+	_anim_player.speed_scale = speed
+	_anim_player.play(resolved, 0.08)
+
+
+func _tick_action_lock(delta: float) -> void:
+	if _action_lock_timer > 0.0:
+		_action_lock_timer = maxf(0.0, _action_lock_timer - delta)
 
 
 func _apply_gravity(delta: float) -> void:

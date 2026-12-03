@@ -10,6 +10,14 @@ enum RoomType {
 	STORAGE_BAY,
 	FLOODED_CHAMBER,
 	TURBINE_HALL,
+	CRYO_POD_CHAMBER,
+	SERVER_DATA_VAULT,
+	LASER_TESTING_LAB,
+	HAZMAT_GAS_STORAGE,
+	COMMS_RELAY_ROOM,
+	REACTOR_COOLANT_PLANT,
+	MAINTENANCE_WORKSHOP,
+	CONTAINMENT_CELL,
 }
 
 const CELL_SIZE: float = 4.0
@@ -25,12 +33,15 @@ const FLOOR_SCENES: Array[PackedScene] = [
 	preload("res://assets/models/environment/FloorTile_Basic.glb"),
 	preload("res://assets/models/environment/FloorTile_Basic2.glb"),
 ]
+const HALLWAY_FLOOR_SCENE: PackedScene = preload("res://assets/models/environment/FloorTile_Double_Hallway.glb")
 const WALL_SCENES: Array[PackedScene] = [
 	preload("res://assets/models/environment/Wall_1.glb"),
 	preload("res://assets/models/environment/Wall_2.glb"),
 	preload("res://assets/models/environment/Wall_3.glb"),
 	preload("res://assets/models/environment/Wall_4.glb"),
+	preload("res://assets/models/environment/Wall_5.glb"),
 ]
+const WINDOW_WALL_SCENE: PackedScene = preload("res://assets/models/environment/Window_Wall_SideA.glb")
 const ROOF_SCENES: Array[PackedScene] = [
 	preload("res://assets/models/environment/RoofTile_Pipes1.glb"),
 	preload("res://assets/models/environment/RoofTile_Pipes2.glb"),
@@ -43,6 +54,7 @@ const ROOF_SCENES: Array[PackedScene] = [
 const DOOR_WALL_SCENE: PackedScene = preload("res://assets/models/environment/DoorDouble_Wall_SideB.glb")
 const COL_SMALL_SCENE: PackedScene = preload("res://assets/models/environment/Column_1.glb")
 const COL_CORNER_SCENE: PackedScene = preload("res://assets/models/environment/Column_2.glb")
+const COL_HEAVY_SCENE: PackedScene = preload("res://assets/models/environment/Column_3.glb")
 const PIPES_SCENE: PackedScene = preload("res://assets/models/environment/Pipes.glb")
 const LIGHT_FIXTURE_SCENE: PackedScene = preload("res://assets/models/environment/Light_Square.glb")
 
@@ -55,9 +67,31 @@ const PROP_COMPUTER_SCENE: PackedScene = preload("res://assets/models/props/Prop
 const PROP_COMPUTER_SMALL_SCENE: PackedScene = preload("res://assets/models/props/Props_ComputerSmall.glb")
 const PROP_POD_SCENE: PackedScene = preload("res://assets/models/props/Props_Pod.glb")
 const PROP_CAPSULE_SCENE: PackedScene = preload("res://assets/models/props/Props_Capsule.glb")
-const PROP_VESSEL_SCENE: PackedScene = preload("res://assets/models/props/Props_Vessel_Tall.glb")
+const PROP_VESSEL_SCENE: PackedScene = preload("res://assets/models/props/Props_Vessel.glb")
+const PROP_VESSEL_TALL_SCENE: PackedScene = preload("res://assets/models/props/Props_Vessel_Tall.glb")
+const PROP_CONTAINER_SCENE: PackedScene = preload("res://assets/models/props/Props_ContainerFull.glb")
+const PROP_LASER_SCENE: PackedScene = preload("res://assets/models/props/Props_Laser.glb")
+const PROP_TELEPORTER_1_SCENE: PackedScene = preload("res://assets/models/props/Props_Teleporter_1.glb")
+const PROP_TELEPORTER_2_SCENE: PackedScene = preload("res://assets/models/props/Props_Teleporter_2.glb")
+const PROP_BASE_SCENE: PackedScene = preload("res://assets/models/props/Props_Base.glb")
 const PROP_AC_SCENE: PackedScene = preload("res://assets/models/props/AC.glb")
 const PROP_PROPANE_SCENE: PackedScene = preload("res://assets/models/props/PropaneTank.glb")
+const PROP_TANK_SCENE: PackedScene = preload("res://assets/models/props/Tank.glb")
+const PROP_RAIL_LONG_SCENE: PackedScene = preload("res://assets/models/props/Rail_Long.glb")
+const PROP_FENCE_SCENE: PackedScene = preload("res://assets/models/props/Fence.glb")
+const PROP_TV3_SCENE: PackedScene = preload("res://assets/models/props/TV_3.glb")
+const PROP_HAZARD_SIGN_SCENE: PackedScene = preload("res://assets/models/props/Sign_Corner_Hazard.glb")
+const PROP_ANTENNA_SCENE: PackedScene = preload("res://assets/models/props/Antenna_2.glb")
+const PROP_CABLE_LONG_SCENE: PackedScene = preload("res://assets/models/props/Cable_Long.glb")
+
+const PROP_COMPUTER_LARGE_SCENE: PackedScene = preload("res://assets/models/electrical/Computer_Large.glb")
+const PROP_LOOTBOX_SCENE: PackedScene = preload("res://assets/models/electrical/Lootbox.glb")
+const DETAIL_ARROW_SCENE: PackedScene = preload("res://assets/models/electrical/Details_Arrow.glb")
+const DETAIL_CYLINDER_SCENE: PackedScene = preload("res://assets/models/electrical/Details_Cylinder.glb")
+const DETAIL_OUTPUT_SCENE: PackedScene = preload("res://assets/models/electrical/Details_Output.glb")
+const DETAIL_OUTPUT_SMALL_SCENE: PackedScene = preload("res://assets/models/electrical/Details_Output_Small.glb")
+const PROP_BATTERY_BIG_SCENE: PackedScene = preload("res://assets/models/items/Battery_Big.glb")
+const PROP_TANK_CANISTER_SCENE: PackedScene = preload("res://assets/models/items/Pickup_Tank.glb")
 
 const GENERATOR_SCENE: PackedScene = preload("res://scenes/electrical/power_generator.tscn")
 const POWER_STRIP_SCENE: PackedScene = preload("res://scenes/electrical/power_strip.tscn")
@@ -143,6 +177,12 @@ func _cell_to_world(cell: Vector2i) -> Vector3:
 	return Vector3(float(cell.x) * CELL_SIZE, 0.0, float(cell.y) * CELL_SIZE)
 
 
+func _room_world_center(rect: Rect2i) -> Vector3:
+	var c_a := _cell_to_world(rect.position)
+	var c_b := _cell_to_world(rect.end - Vector2i(1, 1))
+	return (c_a + c_b) * 0.5
+
+
 func _wall_basis(dir: Vector2i) -> Basis:
 	var inward := Vector3(-float(dir.x), 0.0, -float(dir.y)).normalized()
 	var right_v: Vector3 = Vector3.UP.cross(inward).normalized()
@@ -153,15 +193,15 @@ func _generate_layout_with_retries(base_seed: int) -> Dictionary:
 	var best_layout: Dictionary = {}
 	var best_score: int = -1
 
-	for attempt: int in range(24):
+	for attempt: int in range(28):
 		var candidate: Dictionary = _try_build_layout(base_seed + attempt * 7919)
 		var rooms: Array = candidate.get("rooms", [])
 		var cells: Dictionary = candidate.get("cell_zone", {})
-		var score: int = rooms.size() * 10 + cells.size()
+		var score: int = rooms.size() * 14 + cells.size()
 		if score > best_score:
 			best_score = score
 			best_layout = candidate
-		if bool(candidate.get("meets_targets", false)) and cells.size() >= 52:
+		if bool(candidate.get("meets_targets", false)) and cells.size() >= 115:
 			return candidate
 
 	return best_layout
@@ -176,46 +216,51 @@ func _try_build_layout(attempt_seed: int) -> Dictionary:
 	var room_rects: Array[Rect2i] = []
 	var door_edges: Dictionary = {}
 	var corridor_segments: Array[Vector2i] = []
+	var blocked_nav_cells: Dictionary = {}
 
 	# 1. SpawnBay: 3x2 cells (12m x 8m)
 	var spawn_rect := Rect2i(-1, 0, 3, 2)
 	var spawn_room: Dictionary = _register_room(2, RoomType.SPAWN_BAY, spawn_rect, Vector2i(0, -1), cell_zone, rooms, room_rects)
 	_spawn_bay_origin = Vector3(0.0, 0.08, 0.0)
 
-	# 2. North entry corridor from SpawnBay -> CentralHub (2x2 = 8m x 8m)
+	# 2. North entry corridor from SpawnBay -> CentralHub (3x3 preferred, fallback 2x2)
 	var entry_corr_len: int = rng.randi_range(2, 3)
 	var jog_dir: int = rng.randi_range(-1, 1)
 	var start_cell := Vector2i(0, 0)
 	var first_corr := Vector2i(0, -1)
 	var cur := first_corr
-	var entry_corr: Array[Vector2i] = []
+	var prev_corr := start_cell
 	for step_i: int in range(entry_corr_len):
-		entry_corr.append(cur)
 		cell_zone[cur] = 1
 		corridor_segments.append(cur)
+		prev_corr = cur
 		if step_i == 1 and jog_dir != 0:
 			var jog_cell := cur + Vector2i(jog_dir, 0)
-			entry_corr.append(jog_cell)
 			cell_zone[jog_cell] = 1
 			corridor_segments.append(jog_cell)
+			prev_corr = jog_cell
 			cur = jog_cell
 		cur += Vector2i(0, -1)
 
-	var hub_top_y: int = cur.y - 1
-	var hub_x: int = cur.x - rng.randi_range(0, 1)
-	var hub_rect := Rect2i(hub_x, hub_top_y, 2, 2)
+	var hub_size: Vector2i = Vector2i(3, 3) if rng.randf() < 0.72 else Vector2i(3, 2)
+	var hub_top_y: int = cur.y - (hub_size.y - 1)
+	var hub_x: int = cur.x - 1
+	var hub_rect := Rect2i(hub_x, hub_top_y, hub_size.x, hub_size.y)
 	var hub_room: Dictionary = _register_room(3, RoomType.CENTRAL_HUB, hub_rect, Vector2i(0, -1), cell_zone, rooms, room_rects)
+	if hub_size.x >= 3 and hub_size.y >= 3:
+		blocked_nav_cells[Vector2i(hub_rect.position.x + 1, hub_rect.position.y + 1)] = true
 
 	_add_door_edge(start_cell, first_corr, spawn_room, null, door_edges)
-	_add_door_edge(cur - Vector2i(0, -1), cur, null, hub_room, door_edges)
+	_add_door_edge(prev_corr, cur, null, hub_room, door_edges)
 
-	# 3. Primary 3 wings branching from CentralHub -> 3 Substations
+	# 3. Primary 3 wings branching from CentralHub -> 3 Substations (3 distinct archetypes)
 	var wing_dirs: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
 	_shuffle_dirs(wing_dirs, rng)
 	var next_room_id: int = 4
 	var substation_rooms: Array[Dictionary] = []
 
-	for w_dir: Vector2i in wing_dirs:
+	for w_idx: int in range(wing_dirs.size()):
+		var w_dir: Vector2i = wing_dirs[w_idx]
 		var sizes: Array[Vector2i] = [Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]
 		var sz: Vector2i = sizes[rng.randi_range(0, sizes.size() - 1)]
 		var attached: Dictionary = _attach_branch_room(
@@ -234,6 +279,7 @@ func _try_build_layout(attempt_seed: int) -> Dictionary:
 			rng
 		)
 		if not attached.is_empty():
+			attached["variant"] = substation_rooms.size()
 			substation_rooms.append(attached)
 			next_room_id += 1
 
@@ -270,19 +316,40 @@ func _try_build_layout(attempt_seed: int) -> Dictionary:
 				rng
 			)
 			if not turbine_res.is_empty():
+				var turb_rect := turbine_res["rect"] as Rect2i
+				blocked_nav_cells[Vector2i(turb_rect.position.x + 1, turb_rect.position.y + 1)] = true
 				turbine_placed = true
 				next_room_id += 1
 				break
 		if turbine_placed:
 			break
 
-	# 5. Add Storage & Flooded chambers off Substations & Hub
+	# 5. Rich pool of specialized industrial rooms (14 archetypes total across facility)
+	var specialty_pool: Array[RoomType] = [
+		RoomType.CRYO_POD_CHAMBER,
+		RoomType.SERVER_DATA_VAULT,
+		RoomType.LASER_TESTING_LAB,
+		RoomType.HAZMAT_GAS_STORAGE,
+		RoomType.COMMS_RELAY_ROOM,
+		RoomType.CONTAINMENT_CELL,
+	]
+	_shuffle_room_types(specialty_pool, rng)
+
 	var extra_types: Array[RoomType] = [
 		RoomType.FLOODED_CHAMBER,
+		RoomType.REACTOR_COOLANT_PLANT,
 		RoomType.STORAGE_BAY,
-		RoomType.STORAGE_BAY,
-		RoomType.FLOODED_CHAMBER,
+		RoomType.MAINTENANCE_WORKSHOP,
+		specialty_pool[0],
+		specialty_pool[1],
+		specialty_pool[2],
+		specialty_pool[3],
 	]
+	if rng.randf() < 0.65:
+		extra_types.append(specialty_pool[4])
+	else:
+		extra_types.append(RoomType.FLOODED_CHAMBER)
+
 	var candidate_parents: Array[Dictionary] = [hub_room]
 	candidate_parents.append_array(substation_rooms)
 
@@ -293,9 +360,7 @@ func _try_build_layout(attempt_seed: int) -> Dictionary:
 			var dirs: Array[Vector2i] = DIRS_CARDINAL.duplicate()
 			_shuffle_dirs(dirs, rng)
 			for d: Vector2i in dirs:
-				var extra_sz: Vector2i = Vector2i(3, 2) if rng.randf() < 0.5 else Vector2i(2, 3)
-				if extra_type == RoomType.STORAGE_BAY and rng.randf() < 0.4:
-					extra_sz = Vector2i(2, 2)
+				var extra_sz: Vector2i = _pick_size_for_room_type(extra_type, rng)
 				var res: Dictionary = _attach_branch_room(
 					p_room,
 					d,
@@ -312,25 +377,43 @@ func _try_build_layout(attempt_seed: int) -> Dictionary:
 					rng
 				)
 				if not res.is_empty():
+					var rr := res["rect"] as Rect2i
+					if rr.size.x >= 3 and rr.size.y >= 3 and extra_type in [RoomType.STORAGE_BAY, RoomType.LASER_TESTING_LAB, RoomType.CONTAINMENT_CELL]:
+						blocked_nav_cells[Vector2i(rr.position.x + 1, rr.position.y + 1)] = true
+					candidate_parents.append(res)
 					next_room_id += 1
 					placed = true
 					break
 			if placed:
 				break
 
-	# 6. Loop Corridor Pass connecting distant wings cleanly
+	# 6. Loop Corridor Pass connecting distant wings cleanly (up to 3 loops)
 	var loop_count: int = _carve_loop_corridors(rooms, cell_zone, door_edges, corridor_segments, rng)
 
-	var meets: bool = (substation_rooms.size() >= 3 and turbine_placed and rooms.size() >= 8)
+	var meets: bool = (substation_rooms.size() >= 3 and turbine_placed and rooms.size() >= 11)
 	return {
 		"cell_zone": cell_zone,
 		"rooms": rooms,
 		"room_rects": room_rects,
 		"door_edges": door_edges,
 		"corridor_cells": corridor_segments,
+		"blocked_nav_cells": blocked_nav_cells,
 		"loop_count": loop_count,
 		"meets_targets": meets,
 	}
+
+
+func _pick_size_for_room_type(r_type: RoomType, rng: RandomNumberGenerator) -> Vector2i:
+	match r_type:
+		RoomType.LASER_TESTING_LAB, RoomType.CONTAINMENT_CELL, RoomType.REACTOR_COOLANT_PLANT:
+			return Vector2i(3, 3) if rng.randf() < 0.6 else (Vector2i(3, 2) if rng.randf() < 0.5 else Vector2i(2, 3))
+		RoomType.STORAGE_BAY:
+			return Vector2i(3, 3) if rng.randf() < 0.55 else Vector2i(3, 2)
+		RoomType.HAZMAT_GAS_STORAGE, RoomType.COMMS_RELAY_ROOM, RoomType.MAINTENANCE_WORKSHOP:
+			var opts: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3)]
+			return opts[rng.randi_range(0, opts.size() - 1)]
+		_:
+			return Vector2i(3, 2) if rng.randf() < 0.5 else Vector2i(2, 3)
 
 
 func _register_room(
@@ -352,6 +435,7 @@ func _register_room(
 		"rect": rect,
 		"entry_dir": entry_dir,
 		"door_cells": door_cells,
+		"variant": 0,
 	}
 	rooms.append(room_data)
 	room_rects.append(rect)
@@ -529,7 +613,7 @@ func _carve_loop_corridors(
 	_shuffle_dicts(candidate_rooms, rng)
 
 	for i: int in range(candidate_rooms.size()):
-		if loops_added >= 2:
+		if loops_added >= 3:
 			break
 		for j: int in range(i + 1, candidate_rooms.size()):
 			var ra := candidate_rooms[i]
@@ -563,7 +647,7 @@ func _try_l_corridor_between(ra: Dictionary, rb: Dictionary, cell_zone: Dictiona
 	for ca: Vector2i in border_a:
 		for cb: Vector2i in border_b:
 			var manhattan: int = absi(ca.x - cb.x) + absi(ca.y - cb.y)
-			if manhattan < 4 or manhattan > 9:
+			if manhattan < 4 or manhattan > 10:
 				continue
 			for x_first: bool in [true, false]:
 				var path: Array[Vector2i] = _trace_l_path(ca, cb, x_first)
@@ -612,7 +696,6 @@ func _is_clean_loop_path(path: Array[Vector2i], cell_zone: Dictionary) -> bool:
 		var c: Vector2i = path[idx]
 		if cell_zone.has(c):
 			return false
-		# Prevent grazing against room walls adjacent to intermediate cells
 		for d: Vector2i in DIRS_CARDINAL:
 			var nb := c + d
 			if nb == path[0] or nb == path[path.size() - 1]:
@@ -683,15 +766,35 @@ func _build_architecture(layout: Dictionary, geometry_root: Node3D, rng: RandomN
 		var zone_id: int = int(cell_zone[c])
 		var center: Vector3 = _cell_to_world(c)
 
-		# 2x2 sub-tiles for floor and ceiling
+		var n_open: bool = cell_zone.has(c + Vector2i(0, -1))
+		var s_open: bool = cell_zone.has(c + Vector2i(0, 1))
+		var e_open: bool = cell_zone.has(c + Vector2i(1, 0))
+		var w_open: bool = cell_zone.has(c + Vector2i(-1, 0))
+		var straight_ns: bool = (zone_id == 1 and n_open and s_open and not e_open and not w_open)
+		var straight_ew: bool = (zone_id == 1 and e_open and w_open and not n_open and not s_open)
+
+		if straight_ns:
+			for sx: float in [-1.0, 1.0]:
+				var h_tile := HALLWAY_FLOOR_SCENE.instantiate() as Node3D
+				h_tile.transform = Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), center + Vector3(sx, 0.0, 1.0))
+				floors_node.add_child(h_tile)
+		elif straight_ew:
+			for sz: float in [-1.0, 1.0]:
+				var h_tile := HALLWAY_FLOOR_SCENE.instantiate() as Node3D
+				h_tile.position = center + Vector3(-1.0, 0.0, sz)
+				floors_node.add_child(h_tile)
+		else:
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var sub_offset := Vector3(sx, 0.0, sz)
+					var f_idx: int = absi(c.x + c.y + int(sx > 0.0) + int(sz > 0.0)) % FLOOR_SCENES.size()
+					var floor_tile := FLOOR_SCENES[f_idx].instantiate() as Node3D
+					floor_tile.position = center + sub_offset
+					floors_node.add_child(floor_tile)
+
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
 				var sub_offset := Vector3(sx, 0.0, sz)
-				var f_idx: int = absi(c.x + c.y + int(sx > 0.0) + int(sz > 0.0)) % FLOOR_SCENES.size()
-				var floor_tile := FLOOR_SCENES[f_idx].instantiate() as Node3D
-				floor_tile.position = center + sub_offset
-				floors_node.add_child(floor_tile)
-
 				var r_idx: int = rng.randi_range(0, ROOF_SCENES.size() - 1)
 				var roof_tile := ROOF_SCENES[r_idx].instantiate() as Node3D
 				roof_tile.transform = Transform3D(Basis.from_euler(Vector3(PI, 0.0, 0.0)), center + sub_offset + Vector3(0.0, CEILING_Y, 0.0))
@@ -709,10 +812,19 @@ func _build_architecture(layout: Dictionary, geometry_root: Node3D, rng: RandomN
 				wall_inst.transform = Transform3D(wall_b, edge_pos)
 				walls_node.add_child(wall_inst)
 
-				if rng.randf() < 0.25:
+				var roll_wall: float = rng.randf()
+				if roll_wall < 0.22:
 					var pipes := PIPES_SCENE.instantiate() as Node3D
 					pipes.transform = Transform3D(wall_b, edge_pos + inward * 0.05 + Vector3(0.0, -0.42, 0.0))
 					struct_node.add_child(pipes)
+				elif roll_wall < 0.32 and zone_id != 2:
+					var cyl := DETAIL_CYLINDER_SCENE.instantiate() as Node3D
+					cyl.transform = Transform3D(wall_b, edge_pos + inward * 0.14 + Vector3(0.0, 1.85, 0.0))
+					struct_node.add_child(cyl)
+				elif roll_wall < 0.39 and zone_id == 1:
+					var sign_hz := PROP_HAZARD_SIGN_SCENE.instantiate() as Node3D
+					sign_hz.transform = Transform3D(wall_b, edge_pos + inward * 0.12 + Vector3(0.0, 1.9, 0.0))
+					struct_node.add_child(sign_hz)
 
 				if not seen_wall_colliders.has(e_key):
 					seen_wall_colliders[e_key] = true
@@ -741,43 +853,59 @@ func _build_architecture(layout: Dictionary, geometry_root: Node3D, rng: RandomN
 							_add_collider(static_body, jamb_shape, Transform3D(wall_b, edge_pos + wall_b.x * 1.65 + Vector3(0.0, 2.1, 0.0)))
 							_add_collider(static_body, lintel_shape, Transform3D(wall_b, edge_pos + Vector3(0.0, 3.55, 0.0)))
 					else:
-						var part_wall := WALL_SCENES[rng.randi_range(0, WALL_SCENES.size() - 1)].instantiate() as Node3D
+						var use_window: bool = (zone_id != 2 and nb_zone != 2 and rng.randf() < 0.28)
+						var part_scene: PackedScene = WINDOW_WALL_SCENE if use_window else WALL_SCENES[rng.randi_range(0, WALL_SCENES.size() - 1)]
+						var part_wall := part_scene.instantiate() as Node3D
 						part_wall.transform = Transform3D(wall_b, edge_pos + inward * 0.04)
 						walls_node.add_child(part_wall)
 						if not seen_wall_colliders.has(e_key):
 							seen_wall_colliders[e_key] = true
 							_add_collider(static_body, wall_shape, Transform3D(wall_b, edge_pos + Vector3(0.0, 2.1, 0.0)))
 
-		# Subtle rib columns along straight corridors
+		# Rib columns & overhead cable conduits along corridors
 		if zone_id == 1:
-			var n_open: bool = cell_zone.has(c + Vector2i(0, -1))
-			var s_open: bool = cell_zone.has(c + Vector2i(0, 1))
-			var e_open: bool = cell_zone.has(c + Vector2i(1, 0))
-			var w_open: bool = cell_zone.has(c + Vector2i(-1, 0))
-			if n_open and s_open and not e_open and not w_open and posmod(c.y, 2) == 0:
+			var open_dirs: int = int(n_open) + int(s_open) + int(e_open) + int(w_open)
+			if straight_ns and posmod(c.y, 2) == 0:
 				for sx: float in [-1.75, 1.75]:
 					var rib := COL_SMALL_SCENE.instantiate() as Node3D
 					rib.position = center + Vector3(sx, 0.0, 0.0)
 					struct_node.add_child(rib)
-			elif e_open and w_open and not n_open and not s_open and posmod(c.x, 2) == 0:
+				var cab_ns := PROP_CABLE_LONG_SCENE.instantiate() as Node3D
+				cab_ns.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(1.2, 1.0, 1.4)), center + Vector3(1.1, CEILING_Y - 0.16, 1.5))
+				struct_node.add_child(cab_ns)
+			elif straight_ew and posmod(c.x, 2) == 0:
 				for sz: float in [-1.75, 1.75]:
 					var rib := COL_SMALL_SCENE.instantiate() as Node3D
 					rib.position = center + Vector3(0.0, 0.0, sz)
 					struct_node.add_child(rib)
+				var cab_ew := PROP_CABLE_LONG_SCENE.instantiate() as Node3D
+				cab_ew.transform = Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)).scaled(Vector3(1.2, 1.0, 1.4)), center + Vector3(1.5, CEILING_Y - 0.16, -1.1))
+				struct_node.add_child(cab_ew)
+			elif open_dirs >= 3:
+				var j_col := COL_HEAVY_SCENE.instantiate() as Node3D
+				j_col.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.55, 0.9, 0.55)), center + Vector3(1.55, 0.0, 1.55))
+				struct_node.add_child(j_col)
 
-	# Room corner columns
+	# Room corner columns (heavy Column_3 on major halls, Column_2 elsewhere)
 	for r_var: Variant in rooms:
 		var r := r_var as Dictionary
+		var r_type: int = int(r["type"])
 		var rect := r["rect"] as Rect2i
-		var x0: float = float(rect.position.x) * CELL_SIZE - 2.0 + 0.32
-		var x1: float = float(rect.end.x - 1) * CELL_SIZE + 2.0 - 0.32
-		var z0: float = float(rect.position.y) * CELL_SIZE - 2.0 + 0.32
-		var z1: float = float(rect.end.y - 1) * CELL_SIZE + 2.0 - 0.32
+		var x0: float = float(rect.position.x) * CELL_SIZE - 2.0 + 0.34
+		var x1: float = float(rect.end.x - 1) * CELL_SIZE + 2.0 - 0.34
+		var z0: float = float(rect.position.y) * CELL_SIZE - 2.0 + 0.34
+		var z1: float = float(rect.end.y - 1) * CELL_SIZE + 2.0 - 0.34
+		var use_heavy_col: bool = r_type in [RoomType.TURBINE_HALL, RoomType.CENTRAL_HUB, RoomType.CONTAINMENT_CELL, RoomType.REACTOR_COOLANT_PLANT]
 		for cx: float in [x0, x1]:
 			for cz: float in [z0, z1]:
-				var col := COL_CORNER_SCENE.instantiate() as Node3D
-				col.position = Vector3(cx, 0.0, cz)
-				struct_node.add_child(col)
+				if use_heavy_col:
+					var col_h := COL_HEAVY_SCENE.instantiate() as Node3D
+					col_h.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.65, 0.9, 0.65)), Vector3(cx, 0.0, cz))
+					struct_node.add_child(col_h)
+				else:
+					var col := COL_CORNER_SCENE.instantiate() as Node3D
+					col.position = Vector3(cx, 0.0, cz)
+					struct_node.add_child(col)
 				_add_collider(static_body, col_shape, Transform3D(Basis.IDENTITY, Vector3(cx, 2.0, cz)))
 
 	# Continuous merged floor + ceiling slab colliders
@@ -856,11 +984,27 @@ func _populate_sectors(
 			RoomType.SUBSTATION:
 				_dress_substation(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
 			RoomType.STORAGE_BAY:
-				_dress_storage_or_flooded(room, false, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+				_dress_storage_bay(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
 			RoomType.FLOODED_CHAMBER:
-				_dress_storage_or_flooded(room, true, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+				_dress_flooded_chamber(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
 			RoomType.TURBINE_HALL:
 				_dress_turbine_hall(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.CRYO_POD_CHAMBER:
+				_dress_cryo_pod_chamber(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.SERVER_DATA_VAULT:
+				_dress_server_data_vault(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.LASER_TESTING_LAB:
+				_dress_laser_testing_lab(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.HAZMAT_GAS_STORAGE:
+				_dress_hazmat_gas_storage(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.COMMS_RELAY_ROOM:
+				_dress_comms_relay_room(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.REACTOR_COOLANT_PLANT:
+				_dress_reactor_coolant_plant(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.MAINTENANCE_WORKSHOP:
+				_dress_maintenance_workshop(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
+			RoomType.CONTAINMENT_CELL:
+				_dress_containment_cell(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
 
 	# Add 2-3 procedural WaterPuddle + damaged cable hazards in corridors away from SpawnBay
 	var hazard_candidates: Array[Vector2i] = []
@@ -939,6 +1083,53 @@ func _place_solid_prop(
 	return prop
 
 
+func _slot_wall_xform(slot: Dictionary, inward_dist: float = 1.38) -> Transform3D:
+	var w_pos := _cell_to_world(slot["cell"] as Vector2i)
+	var dv := slot["dir"] as Vector2i
+	return Transform3D(_wall_basis(dv), w_pos + Vector3(float(dv.x), 0.0, float(dv.y)) * inward_dist)
+
+
+func _create_aux_sector_panel(
+	room: Dictionary,
+	slot: Dictionary,
+	light_pairs: Array[Dictionary],
+	electrical_root: Node3D,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	watt_draw: float = 750.0,
+	panel_scene: PackedScene = PROP_COMPUTER_SMALL_SCENE
+) -> PowerConsumer:
+	var xform: Transform3D = _slot_wall_xform(slot, 1.36)
+	_place_solid_prop(panel_scene, sector_nodes, body, xform, Vector3(0.95, 1.6, 0.75), 0.8)
+
+	var aux := PowerConsumer.new()
+	aux.name = "AuxSector_%d" % int(room["id"])
+	aux.consumer_name = aux.name
+	aux.watt_draw = watt_draw
+	aux.requires_fuse = false
+	aux.switch_starts_on = false
+	aux.transform = Transform3D(xform.basis, xform.origin + Vector3(0.0, 0.88, 0.0))
+
+	var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
+	in_sock.role = PowerSocket.Role.INPUT
+	in_sock.socket_label = "aux_in"
+	in_sock.position = Vector3(-0.24, 0.02, 0.42)
+	in_sock.scale = Vector3(0.82, 0.82, 0.82)
+	aux.add_child(in_sock)
+
+	var lever := INDUSTRIAL_LEVER_SCENE.instantiate() as IndustrialLever
+	lever.is_on = false
+	lever.position = Vector3(0.24, 0.02, 0.42)
+	lever.scale = Vector3(0.8, 0.8, 0.8)
+	aux.add_child(lever)
+
+	for lp: Dictionary in light_pairs:
+		aux.direct_lights.append(lp["light"] as Light3D)
+		aux.direct_emissives.append(lp["fixture"] as Node)
+	electrical_root.add_child(aux)
+	return aux
+
+
 func _spawn_item(scene: PackedScene, parent: Node3D, pos: Vector3, yaw_rad: float = 0.0) -> Node3D:
 	var item := scene.instantiate() as Node3D
 	item.transform = Transform3D(Basis.from_euler(Vector3(0.0, yaw_rad, 0.0)), pos)
@@ -985,15 +1176,23 @@ func _dress_spawn_bay(
 	electrical_root: Node3D,
 	props_root: Node3D
 ) -> void:
-	# Always safe, warm sodium lighting
 	_create_ceiling_light_pair(sector_nodes, Vector3(-2.5, 0.0, 2.0), Color("#FFD27D"), 2.2, 8.8, true)
 	_create_ceiling_light_pair(sector_nodes, Vector3(2.5, 0.0, 2.0), Color("#FFD27D"), 2.2, 8.8, true)
 
-	# East side: MainGenerator + starter cables & strips
+	# Service elevator bay platform + side railings + directional exit arrow
+	_place_solid_prop(PROP_TELEPORTER_1_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, Vector3(-4.6, 0.0, 0.3)), Vector3(1.1, 0.9, 1.1), 0.45)
+	_place_solid_prop(PROP_RAIL_LONG_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 3.2, 1.0)), Vector3(-3.3, 0.0, 0.4)), Vector3(2.2, 0.85, 0.2), 0.42)
+	_place_solid_prop(PROP_RAIL_LONG_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 3.2, 1.0)), Vector3(3.3, 0.0, 0.4)), Vector3(2.2, 0.85, 0.2), 0.42)
+	_place_solid_prop(DETAIL_ARROW_SCENE, sector_nodes, null, Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)).scaled(Vector3(1.5, 1.5, 1.5)), Vector3(0.0, 2.75, -1.78)), Vector3.ZERO, 0.0)
+
+	# East side: MainGenerator + mainframe telemetry + starter cables & strips
 	var gen := GENERATOR_SCENE.instantiate() as PowerGenerator
 	gen.max_watts = 2400.0
 	gen.transform = Transform3D(Basis.from_euler(Vector3(0.0, -PI * 0.25, 0.0)), Vector3(3.8, 0.0, 1.6))
 	electrical_root.add_child(gen)
+
+	_place_solid_prop(PROP_COMPUTER_LARGE_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, -PI * 0.5, 0.0)), Vector3(5.0, 0.0, 0.2)), Vector3(1.2, 2.2, 0.8), 1.1)
+	_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.75, 0.0)), Vector3(4.9, 0.0, 5.2)), Vector3(0.8, 2.2, 0.7), 1.1)
 
 	for strip_x: float in [-1.1, 1.4]:
 		var strip := POWER_STRIP_SCENE.instantiate() as Node3D
@@ -1010,22 +1209,8 @@ func _dress_spawn_bay(
 		_spawn_cable(electrical_root, cable_spots[idx], 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), float(idx) * 0.45)
 
 	# West workbenches + starter gear (2 fuses, battery pack, flashlight, walkie-talkie)
-	_place_solid_prop(
-		PROP_CRATE_LONG_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-2.85, 0.0, 2.2)),
-		Vector3(2.55, 0.77, 0.8),
-		0.385
-	)
-	_place_solid_prop(
-		PROP_CRATE_LONG_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-2.85, 0.0, 3.6)),
-		Vector3(2.55, 0.77, 0.8),
-		0.385
-	)
+	_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-2.85, 0.0, 2.2)), Vector3(2.55, 0.77, 0.8), 0.385)
+	_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-2.85, 0.0, 3.6)), Vector3(2.55, 0.77, 0.8), 0.385)
 
 	_spawn_item(FUSE_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 1.65), 0.1)
 	_spawn_item(FUSE_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 2.25), -0.3)
@@ -1033,59 +1218,17 @@ func _dress_spawn_bay(
 	_spawn_item(FLASHLIGHT_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 3.55), -0.4)
 	_spawn_item(WALKIE_PICKUP_SCENE, props_root, Vector3(-2.70, 0.80, 4.15), 0.7)
 
-	# Decorative side shelves/crates matching SpawnBay edges
-	_place_solid_prop(
-		PROP_SHELF_TALL_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(-4.6, 0.0, 5.2)),
-		Vector3(2.0, 3.1, 0.8),
-		1.55
-	)
-	_place_solid_prop(
-		PROP_SHELF_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-5.2, 0.0, 2.4)),
-		Vector3(1.8, 2.5, 0.8),
-		1.25
-	)
-	_place_solid_prop(
-		PROP_CHEST_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, -PI * 0.5, 0.0)), Vector3(4.6, 0.0, 4.4)),
-		Vector3(1.3, 0.65, 0.9),
-		0.32
-	)
-	_place_solid_prop(
-		PROP_CRATE_SCENE,
-		sector_nodes,
-		body,
-		Transform3D(Basis.from_euler(Vector3(0.0, 0.35, 0.0)), Vector3(4.6, 0.0, 2.9)),
-		Vector3(0.85, 0.8, 0.85),
-		0.40
-	)
-	_place_solid_prop(
-		PROP_PROPANE_SCENE,
-		sector_nodes,
-		null,
-		Transform3D(Basis.from_euler(Vector3(0.0, 0.3, 0.0)), Vector3(3.7, 0.42, 4.8)).scaled_local(Vector3(0.6, 0.6, 0.6)),
-		Vector3.ZERO,
-		0.0
-	)
+	# Decorative side shelves/lootbox/crates matching SpawnBay edges
+	_place_solid_prop(PROP_SHELF_TALL_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(-4.6, 0.0, 5.2)), Vector3(2.0, 3.1, 0.8), 1.55)
+	_place_solid_prop(PROP_SHELF_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-5.2, 0.0, 2.4)), Vector3(1.8, 2.5, 0.8), 1.25)
+	_place_solid_prop(PROP_CHEST_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, -PI * 0.5, 0.0)), Vector3(4.6, 0.0, 4.4)), Vector3(1.3, 0.65, 0.9), 0.32)
+	_place_solid_prop(PROP_LOOTBOX_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, 0.35, 0.0)).scaled(Vector3(1.5, 1.5, 1.5)), Vector3(4.6, 0.0, 2.9)), Vector3(0.9, 0.75, 0.9), 0.38)
+	_place_solid_prop(PROP_PROPANE_SCENE, sector_nodes, null, Transform3D(Basis.from_euler(Vector3(0.0, 0.3, 0.0)).scaled(Vector3(0.6, 0.6, 0.6)), Vector3(3.7, 0.42, 4.8)), Vector3.ZERO, 0.0)
 
 	# Rear South Bulkhead: Diegetic "New Round / Shift" Hold-E Console
 	var console_pos := Vector3(1.4, 0.0, 5.25)
 	var console_xform := Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), console_pos)
-	var console_prop := _place_solid_prop(
-		PROP_COMPUTER_SMALL_SCENE,
-		sector_nodes,
-		body,
-		console_xform,
-		Vector3(0.85, 1.45, 0.7),
-		0.72
-	)
+	var console_prop := _place_solid_prop(PROP_COMPUTER_SMALL_SCENE, sector_nodes, body, console_xform, Vector3(0.85, 1.45, 0.7), 0.72)
 
 	var beacon := LIGHT_FIXTURE_SCENE.instantiate() as Node3D
 	beacon.set_script(preload("res://scripts/world/light_fixture.gd"))
@@ -1115,7 +1258,6 @@ func _dress_spawn_bay(
 		next_round_lever_activated.emit()
 	)
 
-	# Ignore unused params cleanly if SpawnBay has fixed curated layout
 	if room.is_empty() or cell_zone.is_empty() or door_edges.is_empty():
 		return
 
@@ -1131,25 +1273,25 @@ func _dress_central_hub(
 	rng: RandomNumberGenerator
 ) -> void:
 	var rect := room["rect"] as Rect2i
-	var center := Vector3(
-		(float(rect.position.x) + float(rect.size.x - 1) * 0.5) * CELL_SIZE,
-		0.0,
-		(float(rect.position.y) + float(rect.size.y - 1) * 0.5) * CELL_SIZE
-	)
+	var center: Vector3 = _room_world_center(rect)
+	var is_large: bool = (rect.size.x >= 3 and rect.size.y >= 3)
 
-	var light_pair: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FFD27D"), 2.0, 12.0, false)
+	var lp1: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(-2.0 if is_large else 0.0, 0.0, 0.0), Color("#FFD27D"), 2.1, 13.0, false)
+	var lp2: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(2.0 if is_large else 0.0, 0.0, 0.0), Color("#FFD27D"), 2.1, 13.0, false) if is_large else lp1
+
+	if is_large:
+		_place_solid_prop(PROP_BASE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center), Vector3(2.3, 0.35, 2.3), 0.17)
+		_place_solid_prop(PROP_TELEPORTER_2_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.3, 0.0)), Vector3(1.2, 1.35, 1.2), 0.95)
+		_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.25, 0.0)), center + Vector3(0.85, 0.3, 0.85)), Vector3(0.7, 2.0, 0.7), 1.3)
+
 	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
 	_shuffle_dicts(slots, rng)
 
 	var relay_xform := Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.0, -1.6))
 	if not slots.is_empty():
-		var slot: Dictionary = slots[0]
-		var sc := _cell_to_world(slot["cell"] as Vector2i)
-		var d0 := slot["dir"] as Vector2i
-		var b := _wall_basis(d0)
-		relay_xform = Transform3D(b, sc + Vector3(float(d0.x), 0.0, float(d0.y)) * 1.38)
+		relay_xform = _slot_wall_xform(slots[0], 1.38)
 
-	_place_solid_prop(PROP_COMPUTER_SMALL_SCENE, sector_nodes, body, relay_xform, Vector3(0.85, 1.4, 0.65), 0.70)
+	_place_solid_prop(PROP_COMPUTER_LARGE_SCENE, sector_nodes, body, relay_xform, Vector3(1.1, 2.2, 0.8), 1.1)
 
 	var relay := PowerConsumer.new()
 	relay.name = "HubRelayConsumer"
@@ -1162,7 +1304,7 @@ func _dress_central_hub(
 	var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
 	in_sock.role = PowerSocket.Role.INPUT
 	in_sock.socket_label = "hub_in"
-	in_sock.position = Vector3(-0.35, 0.12, 0.42)
+	in_sock.position = Vector3(-0.35, 0.12, 0.45)
 	in_sock.scale = Vector3(0.8, 0.8, 0.8)
 	relay.add_child(in_sock)
 
@@ -1170,23 +1312,36 @@ func _dress_central_hub(
 		var out_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
 		out_sock.role = PowerSocket.Role.OUTPUT
 		out_sock.socket_label = "hub_out_%d" % (out_i + 1)
-		out_sock.position = Vector3(0.0 + float(out_i - 1) * 0.28, -0.15 if out_i != 1 else 0.12, 0.42)
+		out_sock.position = Vector3(float(out_i - 1) * 0.28, -0.15 if out_i != 1 else 0.12, 0.45)
 		out_sock.scale = Vector3(0.8, 0.8, 0.8)
 		relay.add_child(out_sock)
 
-	relay.direct_lights.append(light_pair["light"] as Light3D)
-	relay.direct_emissives.append(light_pair["fixture"] as Node)
+	relay.direct_lights.append(lp1["light"] as Light3D)
+	relay.direct_emissives.append(lp1["fixture"] as Node)
+	if lp2 != lp1:
+		relay.direct_lights.append(lp2["light"] as Light3D)
+		relay.direct_emissives.append(lp2["fixture"] as Node)
 	electrical_root.add_child(relay)
 
-	# Extra hub supplies near center
+	# Extra perimeter crates, arrows & supplies
+	for idx: int in range(1, mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[idx], 1.35)
+		if idx == 1:
+			_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, sx, Vector3(2.4, 0.77, 0.8), 0.385)
+		elif idx == 2:
+			_place_solid_prop(PROP_HAZARD_SIGN_SCENE, sector_nodes, null, Transform3D(sx.basis, sx.origin + Vector3(0.0, 1.75, 0.0)), Vector3.ZERO, 0.0)
+		else:
+			_place_solid_prop(PROP_LOOTBOX_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.4, 1.4, 1.4)), sx.origin), Vector3(0.85, 0.7, 0.85), 0.35)
+
+	var strip_offset := Vector3(2.2, 0.04, 2.2) if is_large else Vector3(0.8, 0.04, 0.8)
 	var strip := POWER_STRIP_SCENE.instantiate() as Node3D
-	strip.position = center + Vector3(0.8, 0.04, 0.8)
+	strip.position = center + strip_offset
 	electrical_root.add_child(strip)
 
-	_spawn_cable(electrical_root, center + Vector3(-0.9, 0.15, 0.7), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.4)
-	_spawn_cable(electrical_root, center + Vector3(0.2, 0.15, -0.5), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.6)
-	_spawn_item(BATTERY_PICKUP_SCENE, props_root, center + Vector3(1.1, 0.15, -0.8), 0.2)
-	_spawn_item(WALKIE_PICKUP_SCENE, props_root, center + Vector3(-1.1, 0.15, -0.9), -0.35)
+	_spawn_cable(electrical_root, center + Vector3(-2.1, 0.15, 1.5), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.4)
+	_spawn_cable(electrical_root, center + Vector3(1.8, 0.15, -1.8), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.6)
+	_spawn_item(BATTERY_PICKUP_SCENE, props_root, center + Vector3(2.2, 0.15, -1.2), 0.2)
+	_spawn_item(WALKIE_PICKUP_SCENE, props_root, center + Vector3(-2.2, 0.15, -1.2), -0.35)
 
 
 func _dress_substation(
@@ -1200,28 +1355,28 @@ func _dress_substation(
 	rng: RandomNumberGenerator
 ) -> void:
 	var rect := room["rect"] as Rect2i
+	var variant: int = int(room.get("variant", 0)) % 3
 	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
 	_shuffle_dicts(slots, rng)
 
 	var c_a := _cell_to_world(rect.position)
 	var c_b := _cell_to_world(rect.end - Vector2i(1, 1))
 	var center := (c_a + c_b) * 0.5
-	var lp1: Dictionary = _create_ceiling_light_pair(sector_nodes, center.lerp(c_a, 0.45), Color("#E0F7FA"), 2.5, 13.0, false)
-	var lp2: Dictionary = _create_ceiling_light_pair(sector_nodes, center.lerp(c_b, 0.45), Color("#E0F7FA"), 2.5, 13.0, false)
+	var sub_colors: Array[Color] = [Color("#E0F7FA"), Color("#B2EBF2"), Color("#D1C4E9")]
+	var lp1: Dictionary = _create_ceiling_light_pair(sector_nodes, center.lerp(c_a, 0.45), sub_colors[variant], 2.5, 13.0, false)
+	var lp2: Dictionary = _create_ceiling_light_pair(sector_nodes, center.lerp(c_b, 0.45), sub_colors[variant], 2.5, 13.0, false)
 
 	var panel_xform := Transform3D(Basis.IDENTITY, center)
 	if not slots.is_empty():
-		var s0: Dictionary = slots[0]
-		var w0: Vector3 = _cell_to_world(s0["cell"] as Vector2i)
-		var d0 := s0["dir"] as Vector2i
-		panel_xform = Transform3D(_wall_basis(d0), w0 + Vector3(float(d0.x), 0.0, float(d0.y)) * 1.38)
+		panel_xform = _slot_wall_xform(slots[0], 1.38)
 
-	_place_solid_prop(PROP_COMPUTER_SCENE, sector_nodes, body, panel_xform, Vector3(1.0, 2.0, 0.9), 1.0)
+	var panel_scene: PackedScene = PROP_COMPUTER_LARGE_SCENE if variant == 0 else PROP_COMPUTER_SCENE
+	_place_solid_prop(panel_scene, sector_nodes, body, panel_xform, Vector3(1.1, 2.1, 0.9), 1.05)
 
 	var sub := PowerConsumer.new()
 	sub.name = "Substation_%d" % int(room["id"])
 	sub.consumer_name = sub.name
-	sub.watt_draw = 650.0 + float(rng.randi_range(0, 2) * 50)
+	sub.watt_draw = 650.0 + float(variant * 50)
 	sub.requires_fuse = true
 	sub.switch_starts_on = true
 	sub.transform = Transform3D(panel_xform.basis, panel_xform.origin + Vector3(0.0, 0.9, 0.0))
@@ -1244,7 +1399,6 @@ func _dress_substation(
 	lever.scale = Vector3(0.75, 0.75, 0.75)
 	sub.add_child(lever)
 
-	# 2 downstream outputs for daisy-chaining deeper into the facility
 	for out_i: int in range(2):
 		var out_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
 		out_sock.role = PowerSocket.Role.OUTPUT
@@ -1259,28 +1413,32 @@ func _dress_substation(
 	sub.direct_emissives.append(lp2["fixture"] as Node)
 	electrical_root.add_child(sub)
 
-	# Dressing + local cables + scavenging fuse
-	for slot_idx: int in range(1, mini(slots.size(), 4)):
-		var sl: Dictionary = slots[slot_idx]
-		var w_pos: Vector3 = _cell_to_world(sl["cell"] as Vector2i)
-		var dv := sl["dir"] as Vector2i
-		var b := _wall_basis(dv)
-		var p := w_pos + Vector3(float(dv.x), 0.0, float(dv.y)) * 1.35
+	for slot_idx: int in range(1, mini(slots.size(), 5)):
+		var sx: Transform3D = _slot_wall_xform(slots[slot_idx], 1.35)
 		if slot_idx == 1:
-			_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(2.4, 0.77, 0.8), 0.385)
-			_spawn_item(FUSE_PICKUP_SCENE, props_root, p + Vector3(0.0, 0.80, 0.0), rng.randf_range(0.0, TAU))
-		elif slot_idx == 2:
-			_place_solid_prop(PROP_VESSEL_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(1.1, 2.6, 1.1), 1.3)
+			_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, sx, Vector3(2.4, 0.77, 0.8), 0.385)
+			_spawn_item(FUSE_PICKUP_SCENE, props_root, sx.origin + Vector3(0.0, 0.80, 0.0), rng.randf_range(0.0, TAU))
+		elif variant == 0:
+			var s_prop: PackedScene = PROP_VESSEL_TALL_SCENE if slot_idx == 2 else PROP_RAIL_LONG_SCENE
+			var c_sz: Vector3 = Vector3(1.1, 2.6, 1.1) if slot_idx == 2 else Vector3(2.2, 0.8, 0.2)
+			var b_x: Basis = sx.basis if slot_idx == 2 else sx.basis.scaled(Vector3(1.0, 3.0, 1.0))
+			_place_solid_prop(s_prop, sector_nodes, body, Transform3D(b_x, sx.origin), c_sz, c_sz.y * 0.5)
+		elif variant == 1:
+			var s_prop1: PackedScene = PROP_AC_SCENE if slot_idx == 2 else PROP_LOOTBOX_SCENE
+			var b1: Basis = sx.basis if slot_idx == 2 else sx.basis.scaled(Vector3(1.5, 1.5, 1.5))
+			_place_solid_prop(s_prop1, sector_nodes, body, Transform3D(b1, sx.origin), Vector3(1.1, 1.0, 0.9), 0.5)
 		else:
-			_place_solid_prop(PROP_AC_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(1.2, 1.1, 0.9), 0.55)
+			var s_prop2: PackedScene = PROP_CAPSULE_SCENE if slot_idx == 2 else PROP_FENCE_SCENE
+			var c_sz2: Vector3 = Vector3(0.9, 1.7, 0.9) if slot_idx == 2 else Vector3(1.4, 1.25, 0.2)
+			var b2: Basis = sx.basis if slot_idx == 2 else sx.basis.scaled(Vector3(1.9, 1.0, 1.0))
+			_place_solid_prop(s_prop2, sector_nodes, body, Transform3D(b2, sx.origin), c_sz2, c_sz2.y * 0.5)
 
 	_spawn_cable(electrical_root, center + Vector3(-0.7, 0.15, 0.4), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.2)
 	_spawn_cable(electrical_root, center + Vector3(0.8, 0.15, -0.5), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.9)
 
 
-func _dress_storage_or_flooded(
+func _dress_storage_bay(
 	room: Dictionary,
-	is_flooded: bool,
 	cell_zone: Dictionary,
 	door_edges: Dictionary,
 	sector_nodes: Node3D,
@@ -1290,68 +1448,386 @@ func _dress_storage_or_flooded(
 	rng: RandomNumberGenerator
 ) -> void:
 	var rect := room["rect"] as Rect2i
-	var c_a := _cell_to_world(rect.position)
-	var c_b := _cell_to_world(rect.end - Vector2i(1, 1))
-	var center := (c_a + c_b) * 0.5
+	var center: Vector3 = _room_world_center(rect)
+	var is_large: bool = (rect.size.x >= 3 and rect.size.y >= 3)
 	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
 	_shuffle_dicts(slots, rng)
 
-	var light_col: Color = Color("#9BE7FF") if is_flooded else Color("#FFE0B2")
-	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, light_col, 2.3, 12.0, false)
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FFE0B2"), 2.3, 12.5, false)
+	if is_large:
+		_place_solid_prop(
+			PROP_CONTAINER_SCENE,
+			sector_nodes,
+			body,
+			Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5 if rng.randf() < 0.5 else 0.0, 0.0)).scaled(Vector3(2.2, 2.2, 2.2)), center),
+			Vector3(2.6, 1.4, 1.7),
+			0.7
+		)
+
+	for i: int in range(mini(slots.size(), 5)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.38)
+		var roll: int = i % 4
+		if roll == 0:
+			_place_solid_prop(PROP_SHELF_TALL_SCENE, sector_nodes, body, sx, Vector3(1.9, 3.0, 0.8), 1.5)
+		elif roll == 1:
+			_place_solid_prop(PROP_CRATE_SCENE, sector_nodes, body, sx, Vector3(0.9, 0.85, 0.9), 0.42)
+			var pickup_scene: PackedScene = FUSE_PICKUP_SCENE if rng.randf() < 0.55 else BATTERY_PICKUP_SCENE
+			_spawn_item(pickup_scene, props_root, sx.origin + Vector3(0.0, 0.90, 0.0), rng.randf_range(0.0, TAU))
+		elif roll == 2:
+			_place_solid_prop(PROP_CHEST_SCENE, sector_nodes, body, sx, Vector3(1.25, 0.65, 0.85), 0.32)
+		else:
+			_place_solid_prop(PROP_LOOTBOX_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.5, 1.5, 1.5)), sx.origin), Vector3(0.9, 0.7, 0.9), 0.35)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 820.0)
+
+	var strip := POWER_STRIP_SCENE.instantiate() as Node3D
+	strip.position = center + (Vector3(2.1, 0.04, 1.8) if is_large else Vector3(0.5, 0.04, 0.3))
+	electrical_root.add_child(strip)
+	_spawn_cable(electrical_root, center + Vector3(-1.5, 0.15, 1.4), 15.0, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.6)
+
+
+func _dress_flooded_chamber(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#9BE7FF"), 2.3, 12.0, false)
+	for i: int in range(mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.36)
+		if i == 0:
+			_place_solid_prop(PROP_TANK_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.5, 1.5, 1.5)), sx.origin + Vector3(0.0, 0.63, 0.0)), Vector3(0.95, 1.3, 1.25), 0.0)
+		elif i == 1:
+			_place_solid_prop(PROP_VESSEL_TALL_SCENE, sector_nodes, body, sx, Vector3(1.0, 2.5, 1.0), 1.25)
+		elif i == 2:
+			_place_solid_prop(PROP_CRATE_SCENE, sector_nodes, body, sx, Vector3(0.9, 0.85, 0.9), 0.42)
+			_spawn_item(FUSE_PICKUP_SCENE, props_root, sx.origin + Vector3(0.0, 0.90, 0.0), rng.randf_range(0.0, TAU))
+		else:
+			_place_solid_prop(PROP_RAIL_LONG_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.0, 3.0, 1.0)), sx.origin), Vector3(2.2, 0.8, 0.2), 0.4)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 850.0)
+
+	_spawn_puddle_and_damaged_cable(center, electrical_root, rng)
+
+
+func _dress_cryo_pod_chamber(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#80D8FF"), 2.4, 12.5, false)
+	for i: int in range(mini(slots.size(), 5)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.36)
+		if i < 3:
+			_place_solid_prop(PROP_CAPSULE_SCENE, sector_nodes, body, sx, Vector3(0.9, 1.75, 0.9), 0.88)
+		elif i == 3:
+			_place_solid_prop(PROP_POD_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(0.75, 0.75, 0.75)), sx.origin), Vector3(1.4, 2.7, 1.4), 1.35)
+		else:
+			_place_solid_prop(PROP_CRATE_SCENE, sector_nodes, body, sx, Vector3(0.9, 0.85, 0.9), 0.42)
+			_spawn_item(BATTERY_PICKUP_SCENE, props_root, sx.origin + Vector3(0.0, 0.9, 0.0), 0.2)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 700.0)
+
+
+func _dress_server_data_vault(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#84FFFF"), 2.3, 12.5, false)
+	for i: int in range(mini(slots.size(), 5)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.38)
+		if i == 0 or i == 1:
+			_place_solid_prop(PROP_COMPUTER_LARGE_SCENE, sector_nodes, body, sx, Vector3(1.2, 2.2, 0.85), 1.1)
+		elif i == 2:
+			_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, sx, Vector3(0.8, 2.2, 0.7), 1.1)
+		elif i == 3:
+			_place_solid_prop(PROP_AC_SCENE, sector_nodes, body, sx, Vector3(1.2, 1.1, 0.9), 0.55)
+		else:
+			_place_solid_prop(PROP_CHEST_SCENE, sector_nodes, body, sx, Vector3(1.25, 0.65, 0.85), 0.32)
+			_spawn_item(BATTERY_PICKUP_SCENE, props_root, sx.origin + Vector3(0.0, 0.7, 0.0), -0.4)
+
+	var cab := PROP_CABLE_LONG_SCENE.instantiate() as Node3D
+	cab.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(1.3, 1.0, 1.5)), center + Vector3(0.0, CEILING_Y - 0.16, 1.2))
+	sector_nodes.add_child(cab)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 780.0, PROP_COMPUTER_SCENE)
+
+
+func _dress_laser_testing_lab(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var is_large: bool = (rect.size.x >= 3 and rect.size.y >= 3)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FFAB91"), 2.4, 13.0, false)
+	if is_large:
+		_place_solid_prop(PROP_LASER_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(0.8, 0.8, 0.8)), center), Vector3(2.8, 1.15, 1.2), 0.58)
+	else:
+		_place_solid_prop(PROP_TELEPORTER_1_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center), Vector3(1.1, 0.9, 1.1), 0.45)
 
 	for i: int in range(mini(slots.size(), 4)):
-		var sl: Dictionary = slots[i]
-		var w_pos := _cell_to_world(sl["cell"] as Vector2i)
-		var dv := sl["dir"] as Vector2i
-		var b := _wall_basis(dv)
-		var p := w_pos + Vector3(float(dv.x), 0.0, float(dv.y)) * 1.38
-		var roll: int = i % 3
-		if roll == 0:
-			_place_solid_prop(PROP_SHELF_TALL_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(1.9, 3.0, 0.8), 1.5)
-		elif roll == 1:
-			_place_solid_prop(PROP_CRATE_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(0.9, 0.85, 0.9), 0.42)
-			var pickup_scene: PackedScene = FUSE_PICKUP_SCENE if rng.randf() < 0.55 else BATTERY_PICKUP_SCENE
-			_spawn_item(pickup_scene, props_root, p + Vector3(0.0, 0.90, 0.0), rng.randf_range(0.0, TAU))
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.35)
+		if i == 0:
+			_place_solid_prop(PROP_FENCE_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(2.0, 1.0, 1.0)), sx.origin), Vector3(1.4, 1.25, 0.2), 0.62)
+		elif i == 1:
+			_place_solid_prop(PROP_VESSEL_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.8, 1.8, 1.8)), sx.origin), Vector3(0.65, 1.4, 0.65), 0.7)
+		elif i == 2:
+			_place_solid_prop(PROP_COMPUTER_LARGE_SCENE, sector_nodes, body, sx, Vector3(1.1, 2.2, 0.85), 1.1)
+			_spawn_item(FUSE_PICKUP_SCENE, props_root, sx.origin + sx.basis.z * 0.7 + Vector3(0.0, 0.15, 0.0), 0.4)
 		else:
-			_place_solid_prop(PROP_CHEST_SCENE, sector_nodes, body, Transform3D(b, p), Vector3(1.25, 0.65, 0.85), 0.32)
+			_place_solid_prop(PROP_HAZARD_SIGN_SCENE, sector_nodes, null, Transform3D(sx.basis, sx.origin + Vector3(0.0, 1.75, 0.0)), Vector3.ZERO, 0.0)
 
-	# Auxiliary worklight consumer (high Watt draw when flipped ON)
 	if not slots.is_empty():
-		var sl0: Dictionary = slots[slots.size() - 1]
-		var w0 := _cell_to_world(sl0["cell"] as Vector2i)
-		var d0 := sl0["dir"] as Vector2i
-		var aux_pos := w0 + Vector3(float(d0.x), 0.0, float(d0.y)) * 1.15
-		var aux := PowerConsumer.new()
-		aux.name = "AuxSector_%d" % int(room["id"])
-		aux.consumer_name = aux.name
-		aux.watt_draw = 850.0
-		aux.requires_fuse = false
-		aux.switch_starts_on = false
-		aux.transform = Transform3D(_wall_basis(d0), aux_pos + Vector3(0.0, 0.85, 0.0))
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 900.0)
 
-		var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
-		in_sock.role = PowerSocket.Role.INPUT
-		in_sock.socket_label = "aux_in"
-		in_sock.position = Vector3(-0.22, 0.0, 0.15)
-		in_sock.scale = Vector3(0.82, 0.82, 0.82)
-		aux.add_child(in_sock)
 
-		var lever := INDUSTRIAL_LEVER_SCENE.instantiate() as IndustrialLever
-		lever.is_on = false
-		lever.position = Vector3(0.22, 0.0, 0.15)
-		lever.scale = Vector3(0.8, 0.8, 0.8)
-		aux.add_child(lever)
+func _dress_hazmat_gas_storage(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
 
-		aux.direct_lights.append(lp["light"] as Light3D)
-		aux.direct_emissives.append(lp["fixture"] as Node)
-		electrical_root.add_child(aux)
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FFCC80"), 2.3, 12.0, false)
+	for i: int in range(mini(slots.size(), 5)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.35)
+		if i == 0:
+			_place_solid_prop(PROP_TANK_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.4, 1.4, 1.4)), sx.origin + Vector3(0.0, 0.6, 0.0)), Vector3(0.9, 1.2, 1.2), 0.0)
+		elif i == 1:
+			_place_solid_prop(PROP_SHELF_SCENE, sector_nodes, body, sx, Vector3(1.8, 2.4, 0.8), 1.2)
+			_place_solid_prop(PROP_TANK_CANISTER_SCENE, sector_nodes, null, Transform3D(sx.basis.scaled(Vector3(1.8, 1.8, 1.8)), sx.origin + Vector3(0.0, 1.15, 0.0)), Vector3.ZERO, 0.0)
+		elif i == 2:
+			_place_solid_prop(PROP_PROPANE_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(0.75, 0.75, 0.75)), sx.origin + Vector3(0.0, 0.55, 0.0)), Vector3(0.75, 1.1, 0.75), 0.0)
+		elif i == 3:
+			_place_solid_prop(PROP_BATTERY_BIG_SCENE, sector_nodes, null, Transform3D(sx.basis.scaled(Vector3(1.6, 1.6, 1.6)), sx.origin), Vector3.ZERO, 0.0)
+			_spawn_item(FUSE_PICKUP_SCENE, props_root, sx.origin + sx.basis.z * 0.5 + Vector3(0.0, 0.2, 0.0), 0.1)
+		else:
+			_place_solid_prop(PROP_HAZARD_SIGN_SCENE, sector_nodes, null, Transform3D(sx.basis, sx.origin + Vector3(0.0, 1.75, 0.0)), Vector3.ZERO, 0.0)
 
-	if is_flooded:
-		_spawn_puddle_and_damaged_cable(center, electrical_root, rng)
-	else:
-		var strip := POWER_STRIP_SCENE.instantiate() as Node3D
-		strip.position = center + Vector3(0.5, 0.04, 0.3)
-		electrical_root.add_child(strip)
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 680.0)
+
+
+func _dress_comms_relay_room(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#C5E1A5"), 2.3, 12.0, false)
+	for i: int in range(mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.38)
+		if i == 0:
+			_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, sx, Vector3(0.8, 2.2, 0.7), 1.1)
+		elif i == 1:
+			_place_solid_prop(PROP_ANTENNA_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.8, 1.8, 1.8)), sx.origin + Vector3(0.0, 0.7, 0.0)), Vector3(0.9, 1.5, 0.9), 0.0)
+		elif i == 2:
+			_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, sx, Vector3(2.4, 0.77, 0.8), 0.385)
+			_spawn_item(WALKIE_PICKUP_SCENE, props_root, sx.origin + Vector3(-0.3, 0.8, 0.0), 0.3)
+			_spawn_item(BATTERY_PICKUP_SCENE, props_root, sx.origin + Vector3(0.3, 0.8, 0.0), -0.4)
+		else:
+			_place_solid_prop(DETAIL_OUTPUT_SCENE, sector_nodes, null, Transform3D(sx.basis.scaled(Vector3(2.0, 2.0, 2.0)), sx.origin + Vector3(0.0, 1.6, 0.0)), Vector3.ZERO, 0.0)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 640.0)
+
+
+func _dress_reactor_coolant_plant(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#A7FFEB"), 2.4, 13.0, false)
+	var panel_xform: Transform3D = _slot_wall_xform(slots[0], 1.38) if not slots.is_empty() else Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.0, -1.6))
+	_place_solid_prop(PROP_COMPUTER_SCENE, sector_nodes, body, panel_xform, Vector3(1.0, 2.0, 0.9), 1.0)
+
+	# Intermediate power relay node (1 input -> 2 outputs) for tactical daisy-chaining
+	var coolant_relay := PowerConsumer.new()
+	coolant_relay.name = "CoolantRelay_%d" % int(room["id"])
+	coolant_relay.consumer_name = coolant_relay.name
+	coolant_relay.watt_draw = 220.0
+	coolant_relay.requires_fuse = false
+	coolant_relay.switch_starts_on = true
+	coolant_relay.transform = Transform3D(panel_xform.basis, panel_xform.origin + Vector3(0.0, 0.92, 0.0))
+
+	var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
+	in_sock.role = PowerSocket.Role.INPUT
+	in_sock.socket_label = "coolant_in"
+	in_sock.position = Vector3(-0.32, 0.14, 0.50)
+	in_sock.scale = Vector3(0.84, 0.84, 0.84)
+	coolant_relay.add_child(in_sock)
+
+	for out_i: int in range(2):
+		var out_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
+		out_sock.role = PowerSocket.Role.OUTPUT
+		out_sock.socket_label = "coolant_out_%d" % (out_i + 1)
+		out_sock.position = Vector3(-0.12 + float(out_i) * 0.42, -0.18, 0.50)
+		out_sock.scale = Vector3(0.82, 0.82, 0.82)
+		coolant_relay.add_child(out_sock)
+
+	coolant_relay.direct_lights.append(lp["light"] as Light3D)
+	coolant_relay.direct_emissives.append(lp["fixture"] as Node)
+	electrical_root.add_child(coolant_relay)
+
+	for i: int in range(1, mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.38)
+		if i == 1:
+			_place_solid_prop(PROP_VESSEL_TALL_SCENE, sector_nodes, body, sx, Vector3(1.1, 2.5, 1.1), 1.25)
+		elif i == 2:
+			_place_solid_prop(PROP_TANK_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.4, 1.4, 1.4)), sx.origin + Vector3(0.0, 0.6, 0.0)), Vector3(0.9, 1.2, 1.2), 0.0)
+		else:
+			_place_solid_prop(PROP_VESSEL_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.7, 1.7, 1.7)), sx.origin), Vector3(0.6, 1.3, 0.6), 0.65)
+
+	_spawn_cable(electrical_root, center + Vector3(0.9, 0.15, 0.5), 16.0, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.3)
+	_spawn_item(FUSE_PICKUP_SCENE, props_root, center + Vector3(-1.1, 0.15, -0.8), 0.2)
+
+
+func _dress_maintenance_workshop(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FFF59D"), 2.3, 12.0, false)
+	for i: int in range(mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.36)
+		if i == 0:
+			_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, sx, Vector3(2.4, 0.77, 0.8), 0.385)
+			_spawn_item(FLASHLIGHT_PICKUP_SCENE, props_root, sx.origin + Vector3(-0.35, 0.8, 0.0), 0.4)
+			_spawn_item(BATTERY_PICKUP_SCENE, props_root, sx.origin + Vector3(0.35, 0.8, 0.0), -0.2)
+		elif i == 1:
+			_place_solid_prop(PROP_LOOTBOX_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.5, 1.5, 1.5)), sx.origin), Vector3(0.9, 0.7, 0.9), 0.35)
+		elif i == 2:
+			_place_solid_prop(PROP_SHELF_SCENE, sector_nodes, body, sx, Vector3(1.8, 2.4, 0.8), 1.2)
+		else:
+			_place_solid_prop(DETAIL_OUTPUT_SMALL_SCENE, sector_nodes, null, Transform3D(sx.basis.scaled(Vector3(2.0, 2.0, 2.0)), sx.origin + Vector3(0.0, 1.5, 0.0)), Vector3.ZERO, 0.0)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 620.0)
+
+	var strip := POWER_STRIP_SCENE.instantiate() as Node3D
+	strip.position = center + Vector3(-0.4, 0.04, 0.4)
+	electrical_root.add_child(strip)
+	_spawn_cable(electrical_root, center + Vector3(0.6, 0.15, -0.4), 18.0, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.4)
+
+
+func _dress_containment_cell(
+	room: Dictionary,
+	cell_zone: Dictionary,
+	door_edges: Dictionary,
+	sector_nodes: Node3D,
+	body: StaticBody3D,
+	electrical_root: Node3D,
+	props_root: Node3D,
+	rng: RandomNumberGenerator
+) -> void:
+	var rect := room["rect"] as Rect2i
+	var center: Vector3 = _room_world_center(rect)
+	var is_large: bool = (rect.size.x >= 3 and rect.size.y >= 3)
+	var slots: Array[Dictionary] = _find_free_wall_slots(room, cell_zone, door_edges)
+	_shuffle_dicts(slots, rng)
+
+	var lp: Dictionary = _create_ceiling_light_pair(sector_nodes, center, Color("#FF8A80"), 2.5, 13.0, false)
+	if is_large:
+		_place_solid_prop(PROP_BASE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center), Vector3(2.3, 0.35, 2.3), 0.17)
+		_place_solid_prop(PROP_TELEPORTER_2_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.3, 0.0)), Vector3(1.2, 1.35, 1.2), 0.95)
+		for side: float in [-1.5, 1.5]:
+			_place_solid_prop(PROP_FENCE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(1.8, 1.0, 1.0)), center + Vector3(0.0, 0.0, side)), Vector3(1.25, 1.25, 0.2), 0.62)
+
+	for i: int in range(mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[i], 1.35)
+		if i == 0:
+			_place_solid_prop(PROP_HAZARD_SIGN_SCENE, sector_nodes, null, Transform3D(sx.basis, sx.origin + Vector3(0.0, 1.75, 0.0)), Vector3.ZERO, 0.0)
+		elif i == 1:
+			_place_solid_prop(PROP_CHEST_SCENE, sector_nodes, body, sx, Vector3(1.25, 0.65, 0.85), 0.32)
+			_spawn_item(FUSE_PICKUP_SCENE, props_root, sx.origin + Vector3(0.0, 0.72, 0.0), 0.5)
+		elif i == 2:
+			_place_solid_prop(PROP_POD_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(0.7, 0.7, 0.7)), sx.origin), Vector3(1.3, 2.5, 1.3), 1.25)
+		else:
+			_place_solid_prop(PROP_FENCE_SCENE, sector_nodes, body, Transform3D(sx.basis.scaled(Vector3(1.8, 1.0, 1.0)), sx.origin), Vector3(1.25, 1.25, 0.2), 0.62)
+
+	if not slots.is_empty():
+		_create_aux_sector_panel(room, slots[slots.size() - 1], [lp], electrical_root, sector_nodes, body, 860.0)
 
 
 func _dress_turbine_hall(
@@ -1365,14 +1841,15 @@ func _dress_turbine_hall(
 	rng: RandomNumberGenerator
 ) -> void:
 	var rect := room["rect"] as Rect2i
-	var c_a := _cell_to_world(rect.position)
-	var c_b := _cell_to_world(rect.end - Vector2i(1, 1))
-	var center := (c_a + c_b) * 0.5
+	var center: Vector3 = _room_world_center(rect)
 
-	# Hero Turbine Core + twin condensers at room center
-	_place_solid_prop(PROP_POD_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center), Vector3(1.85, 3.6, 1.85), 1.8)
+	# Monumental Turbine Core on raised base + twin condensers + injector + perimeter rails
+	_place_solid_prop(PROP_BASE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, 1.0, 1.15)), center), Vector3(2.6, 0.35, 2.6), 0.17)
+	_place_solid_prop(PROP_POD_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.25, 0.0)), Vector3(1.85, 3.6, 1.85), 1.8)
 	_place_solid_prop(PROP_CAPSULE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(-2.6, 0.0, 0.0)), Vector3(0.85, 1.65, 0.85), 0.82)
 	_place_solid_prop(PROP_CAPSULE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(2.6, 0.0, 0.0)), Vector3(0.85, 1.65, 0.85), 0.82)
+	_place_solid_prop(PROP_TELEPORTER_2_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.0, -2.5)), Vector3(1.2, 1.35, 1.2), 0.68)
+	_place_solid_prop(PROP_RAIL_LONG_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 3.0, 1.0)), center + Vector3(-2.4, 0.0, 2.2)), Vector3(2.2, 0.8, 0.2), 0.4)
 
 	var lp1: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(-2.2, 0.0, 2.2), Color("#FFB74D"), 2.8, 14.0, false)
 	var lp2: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(2.2, 0.0, -2.2), Color("#FFB74D"), 2.8, 14.0, false)
@@ -1390,12 +1867,9 @@ func _dress_turbine_hall(
 	_shuffle_dicts(slots, rng)
 	var ctrl_xform := Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.0, 2.6))
 	if not slots.is_empty():
-		var sl0: Dictionary = slots[0]
-		var w0 := _cell_to_world(sl0["cell"] as Vector2i)
-		var d0 := sl0["dir"] as Vector2i
-		ctrl_xform = Transform3D(_wall_basis(d0), w0 + Vector3(float(d0.x), 0.0, float(d0.y)) * 1.38)
+		ctrl_xform = _slot_wall_xform(slots[0], 1.38)
 
-	_place_solid_prop(PROP_COMPUTER_SCENE, sector_nodes, body, ctrl_xform, Vector3(1.0, 2.0, 0.9), 1.0)
+	_place_solid_prop(PROP_COMPUTER_LARGE_SCENE, sector_nodes, body, ctrl_xform, Vector3(1.15, 2.2, 0.9), 1.1)
 
 	var turbine := PowerConsumer.new()
 	turbine.name = "MainTurbine"
@@ -1409,18 +1883,18 @@ func _dress_turbine_hall(
 	var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
 	in_sock.role = PowerSocket.Role.INPUT
 	in_sock.socket_label = "turbine_in"
-	in_sock.position = Vector3(-0.30, 0.15, 0.52)
+	in_sock.position = Vector3(-0.30, 0.15, 0.54)
 	in_sock.scale = Vector3(0.85, 0.85, 0.85)
 	turbine.add_child(in_sock)
 
 	var fuse_sock := FUSE_SOCKET_SCENE.instantiate() as FuseSocket
-	fuse_sock.position = Vector3(0.28, 0.15, 0.52)
+	fuse_sock.position = Vector3(0.28, 0.15, 0.54)
 	fuse_sock.scale = Vector3(0.85, 0.85, 0.85)
 	turbine.add_child(fuse_sock)
 
 	var lever := INDUSTRIAL_LEVER_SCENE.instantiate() as IndustrialLever
 	lever.is_on = false
-	lever.position = Vector3(0.0, 0.42, 0.48)
+	lever.position = Vector3(0.0, 0.42, 0.50)
 	lever.scale = Vector3(0.85, 0.85, 0.85)
 	turbine.add_child(lever)
 
@@ -1430,6 +1904,15 @@ func _dress_turbine_hall(
 	turbine.direct_emissives.append(lp1["fixture"] as Node)
 	turbine.direct_emissives.append(lp2["fixture"] as Node)
 	electrical_root.add_child(turbine)
+
+	for idx: int in range(1, mini(slots.size(), 4)):
+		var sx: Transform3D = _slot_wall_xform(slots[idx], 1.35)
+		if idx == 1:
+			_place_solid_prop(PROP_HAZARD_SIGN_SCENE, sector_nodes, null, Transform3D(sx.basis, sx.origin + Vector3(0.0, 1.75, 0.0)), Vector3.ZERO, 0.0)
+		elif idx == 2:
+			_place_solid_prop(PROP_VESSEL_TALL_SCENE, sector_nodes, body, sx, Vector3(1.1, 2.5, 1.1), 1.25)
+		else:
+			_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, sx, Vector3(0.8, 2.2, 0.7), 1.1)
 
 	_spawn_item(FUSE_PICKUP_SCENE, props_root, center + Vector3(0.0, 0.25, 2.5), 0.3)
 	_spawn_cable(electrical_root, center + Vector3(1.6, 0.15, 1.9), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.8)
@@ -1463,5 +1946,13 @@ func _shuffle_dicts(arr: Array[Dictionary], rng: RandomNumberGenerator) -> void:
 	for i: int in range(arr.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)
 		var tmp := arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+func _shuffle_room_types(arr: Array[RoomType], rng: RandomNumberGenerator) -> void:
+	for i: int in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: RoomType = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp

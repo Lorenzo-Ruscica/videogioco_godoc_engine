@@ -11,8 +11,11 @@ var start_at_b: bool = false
 var _progress: float = 0.0
 var _exploded: bool = false
 var _clock: float = 0.0
+var _core_mat: StandardMaterial3D = null
+var _drone_anim: AnimationPlayer = null
+var _prev_pos: Vector3 = Vector3.ZERO
 
-@onready var core_orb: MeshInstance3D = $CoreOrbMesh
+@onready var drone_visual: Node3D = $DroneVisual
 @onready var arc_particles: GPUParticles3D = $ArcParticles
 @onready var surge_light: OmniLight3D = $SurgeLight
 @onready var whine_audio: AudioStreamPlayer3D = $WhineAudio
@@ -20,14 +23,7 @@ var _clock: float = 0.0
 
 
 func _ready() -> void:
-	var core_mat := StandardMaterial3D.new()
-	core_mat.albedo_color = Color("#B388FF")
-	core_mat.emission_enabled = true
-	core_mat.emission = Color("#E040FB")
-	core_mat.emission_energy_multiplier = 4.2
-	if is_instance_valid(core_orb):
-		core_orb.set_surface_override_material(0, core_mat)
-
+	_setup_drone_visuals()
 	if is_instance_valid(whine_audio):
 		whine_audio.stream = DiegeticAudioSynth.get_overload_whine_loop()
 		whine_audio.max_distance = 14.0
@@ -43,6 +39,44 @@ func _ready() -> void:
 	if is_instance_valid(target_cable):
 		target_cable.has_active_overload = true
 		global_position = target_cable.sample_world_point(1.0 if start_at_b else 0.0)
+	_prev_pos = global_position
+
+
+func _setup_drone_visuals() -> void:
+	if not is_instance_valid(drone_visual):
+		return
+	var shell_mat := StandardMaterial3D.new()
+	shell_mat.albedo_color = Color("#1B142C")
+	shell_mat.roughness = 0.45
+	shell_mat.metallic = 0.35
+
+	_core_mat = StandardMaterial3D.new()
+	_core_mat.albedo_color = Color("#B388FF")
+	_core_mat.emission_enabled = true
+	_core_mat.emission = Color("#E040FB")
+	_core_mat.emission_energy_multiplier = 4.2
+
+	for node: Node in drone_visual.find_children("*", "MeshInstance3D", true, false):
+		if not (node is MeshInstance3D):
+			continue
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null:
+			continue
+		for surf_idx: int in range(mesh_node.mesh.get_surface_count()):
+			var base_mat: Material = mesh_node.mesh.surface_get_material(surf_idx)
+			var mat_name: String = base_mat.resource_name.to_lower() if base_mat != null else ""
+			if mat_name == "material" or mat_name.contains("edge"):
+				mesh_node.set_surface_override_material(surf_idx, _core_mat)
+			else:
+				mesh_node.set_surface_override_material(surf_idx, shell_mat)
+
+	var anims: Array[Node] = drone_visual.find_children("*", "AnimationPlayer", true, false)
+	if not anims.is_empty() and anims[0] is AnimationPlayer:
+		_drone_anim = anims[0] as AnimationPlayer
+		for a_name: StringName in _drone_anim.get_animation_list():
+			if String(a_name).to_lower().contains("run"):
+				_drone_anim.play(a_name)
+				break
 
 
 func _process(delta: float) -> void:
@@ -57,11 +91,26 @@ func _process(delta: float) -> void:
 	var cable_len: float = maxf(target_cable.max_length, 2.0)
 	_progress += (travel_speed / cable_len) * delta
 	var sample_t: float = (1.0 - clampf(_progress, 0.0, 1.0)) if start_at_b else clampf(_progress, 0.0, 1.0)
-	global_position = target_cable.sample_world_point(sample_t)
+	var next_pos: Vector3 = target_cable.sample_world_point(sample_t)
+	var move_vec: Vector3 = next_pos - _prev_pos
+	global_position = next_pos
+	_prev_pos = next_pos
 
-	if is_instance_valid(core_orb):
-		var s: float = 1.0 + 0.25 * sin(_clock * 32.0)
-		core_orb.scale = Vector3(s, s, s)
+	if is_instance_valid(drone_visual):
+		var s: float = 1.1 * (1.0 + 0.14 * sin(_clock * 32.0))
+		drone_visual.scale = Vector3(-s, s, -s)
+		var flat_dir := Vector3(move_vec.x, 0.0, move_vec.z)
+		if flat_dir.length_squared() > 0.0001:
+			var yaw: float = atan2(-flat_dir.x, -flat_dir.z)
+			rotation.y = lerp_angle(rotation.y, yaw, clampf(12.0 * delta, 0.0, 1.0))
+		if is_instance_valid(_drone_anim) and not _drone_anim.is_playing():
+			for a_name: StringName in _drone_anim.get_animation_list():
+				if String(a_name).to_lower().contains("run"):
+					_drone_anim.play(a_name)
+					break
+
+	if is_instance_valid(_core_mat):
+		_core_mat.emission_energy_multiplier = 3.5 + 1.8 * absf(sin(_clock * 30.0))
 	if is_instance_valid(whine_audio):
 		whine_audio.pitch_scale = lerpf(0.9, 1.9, clampf(_progress, 0.0, 1.0))
 	if is_instance_valid(surge_light):
@@ -83,8 +132,8 @@ func _detonate_at_terminal() -> void:
 		whine_audio.stop()
 	if is_instance_valid(blast_audio):
 		blast_audio.play()
-	if is_instance_valid(core_orb):
-		core_orb.visible = false
+	if is_instance_valid(drone_visual):
+		drone_visual.visible = false
 	if is_instance_valid(surge_light):
 		surge_light.light_energy = 5.0
 		surge_light.omni_range = 3.1

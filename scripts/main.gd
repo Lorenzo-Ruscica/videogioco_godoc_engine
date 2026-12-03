@@ -9,10 +9,6 @@ const SKIP_MESH_NAMES: Array[StringName] = [
 	&"BatteryLed2",
 	&"BatteryLed3",
 	&"StatusLedMesh",
-	&"EyeSlitMesh",
-	&"MandibleCoreMesh",
-	&"RadioEyeMesh",
-	&"CoreOrbMesh",
 ]
 
 @export var use_random_seed_each_round: bool = true
@@ -142,7 +138,12 @@ func _stylize_mesh_instance(mesh_node: MeshInstance3D) -> void:
 
 	var count: int = mesh_node.get_surface_override_material_count()
 	for i: int in range(count):
-		if mesh_node.get_surface_override_material(i) != null:
+		var override_mat: Material = mesh_node.get_surface_override_material(i)
+		if override_mat != null:
+			if override_mat is StandardMaterial3D:
+				var std_ov := override_mat as StandardMaterial3D
+				if not std_ov.emission_enabled and std_ov.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					mesh_node.set_surface_override_material(i, _get_or_create_toon_material(std_ov))
 			continue
 		var base_mat: Material = mesh_node.mesh.surface_get_material(i)
 		if not (base_mat is StandardMaterial3D):
