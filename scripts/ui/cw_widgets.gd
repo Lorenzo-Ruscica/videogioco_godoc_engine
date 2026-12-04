@@ -352,3 +352,139 @@ class CwSuitPicker extends Control:
 			)
 			CwUITheme.draw_vector_icon(self, &"helmet", r.position + Vector2(r.size.x * 0.5, r.size.y * 0.42), 18.0, col, CwUITheme.INK_BLACK)
 			draw_string(CwUITheme.font_mono(), Vector2(r.position.x + 4.0, r.end.y - 9.0), SUIT_NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0, 10, CwUITheme.PAPER_CREAM if is_sel else CwUITheme.TEXT_MUTED)
+
+
+class CwMiniButton extends Control:
+	signal pressed()
+
+	var label_text: String = "OK"
+	var accent_color: Color = CwUITheme.HAZARD_YELLOW
+	var solid_fill: bool = true
+	var is_selected: bool = false:
+		set(val):
+			is_selected = val
+			queue_redraw()
+	var font_size: int = 14
+
+	var _hovered: bool = false
+	var _down: bool = false
+
+	func _init(
+		p_label: String = "OK",
+		p_accent: Color = CwUITheme.HAZARD_YELLOW,
+		p_solid: bool = true,
+		p_min_size: Vector2 = Vector2(140.0, 46.0),
+		p_font_size: int = 14
+	) -> void:
+		label_text = p_label
+		accent_color = p_accent
+		solid_fill = p_solid
+		font_size = p_font_size
+		custom_minimum_size = p_min_size
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_entered.connect(func() -> void:
+			_hovered = true
+			if CwWidgets.on_hover_sfx.is_valid():
+				CwWidgets.on_hover_sfx.call()
+			queue_redraw()
+		)
+		mouse_exited.connect(func() -> void:
+			_hovered = false
+			_down = false
+			queue_redraw()
+		)
+
+	func set_appearance(p_label: String, p_accent: Color, p_solid: bool = true) -> void:
+		label_text = p_label
+		accent_color = p_accent
+		solid_fill = p_solid
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_down = true
+					queue_redraw()
+				elif _down:
+					_down = false
+					if CwWidgets.on_click_sfx.is_valid():
+						CwWidgets.on_click_sfx.call(false)
+					pressed.emit()
+					queue_redraw()
+				accept_event()
+
+	func _draw() -> void:
+		var press_off := Vector2(2.0, 2.5) if _down else Vector2.ZERO
+		var r := Rect2(Vector2(1.0, 1.0) + press_off, size - Vector2(6.0, 7.0))
+		var highlighted: bool = solid_fill or is_selected or _hovered
+		var fill: Color = accent_color.lightened(0.08 if _hovered and solid_fill else 0.0) if highlighted else CwUITheme.STEEL_PANEL
+		var txt_col: Color = CwUITheme.INK_BLACK if highlighted else CwUITheme.PAPER_CREAM
+		var sh_off := Vector2(1.5, 2.0) if _down else Vector2(3.5, 4.5)
+		var border_col: Color = CwUITheme.INK_BLACK
+		CwUITheme.draw_chamfer_plate(self, r, fill, border_col, 2.8, 8.0, sh_off, Color(0, 0, 0, 0), false)
+		var baseline_y: float = r.position.y + r.size.y * 0.5 + float(font_size) * 0.36
+		draw_string(CwUITheme.font_black(), Vector2(r.position.x + 8.0, baseline_y), label_text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0, font_size, txt_col)
+
+
+class CwLanLobbyCard extends Control:
+	signal join_clicked(ip: String, port: int)
+
+	var lobby_name: String = "STANZA"
+	var lobby_ip: String = ""
+	var lobby_port: int = 7777
+	var player_count: int = 1
+	var max_players: int = 4
+	var round_num: int = 1
+
+	var _hovered: bool = false
+	var _down: bool = false
+
+	func _init(info: Dictionary = {}) -> void:
+		lobby_name = String(info.get("host_name", "SQUADRA"))
+		lobby_ip = String(info.get("ip", "127.0.0.1"))
+		lobby_port = int(info.get("port", 7777))
+		player_count = int(info.get("players", 1))
+		max_players = int(info.get("max_players", 4))
+		round_num = int(info.get("round", 1))
+		custom_minimum_size = Vector2(630.0, 48.0)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_entered.connect(func() -> void:
+			_hovered = true
+			if CwWidgets.on_hover_sfx.is_valid():
+				CwWidgets.on_hover_sfx.call()
+			queue_redraw()
+		)
+		mouse_exited.connect(func() -> void:
+			_hovered = false
+			_down = false
+			queue_redraw()
+		)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_down = true
+					queue_redraw()
+				elif _down:
+					_down = false
+					if CwWidgets.on_click_sfx.is_valid():
+						CwWidgets.on_click_sfx.call(false)
+					join_clicked.emit(lobby_ip, lobby_port)
+					queue_redraw()
+				accept_event()
+
+	func _draw() -> void:
+		var press_off := Vector2(2.0, 2.0) if _down else Vector2.ZERO
+		var r := Rect2(Vector2(1.0, 1.0) + press_off, size - Vector2(6.0, 6.0))
+		var fill: Color = CwUITheme.STEEL_LIGHT if _hovered else CwUITheme.STEEL_PANEL
+		CwUITheme.draw_chamfer_plate(self, r, fill, CwUITheme.VISOR_GREEN if _hovered else CwUITheme.INK_BLACK, 2.6, 8.0, Vector2(3.0, 3.0), CwUITheme.VISOR_GREEN, false)
+		draw_circle(Vector2(r.position.x + 24.0, r.position.y + r.size.y * 0.5), 5.5, CwUITheme.VISOR_GREEN)
+		draw_string(CwUITheme.font_black(), Vector2(r.position.x + 38.0, r.position.y + 20.0), "STANZA DI %s" % lobby_name, HORIZONTAL_ALIGNMENT_LEFT, 320.0, 14, CwUITheme.PAPER_CREAM)
+		draw_string(CwUITheme.font_mono(), Vector2(r.position.x + 38.0, r.position.y + 36.0), "%s · TURNO #%02d · %d/%d GIOCATORI" % [lobby_ip, round_num, player_count, max_players], HORIZONTAL_ALIGNMENT_LEFT, 420.0, 11, CwUITheme.TEXT_MUTED)
+		var pill := Rect2(r.end.x - 108.0, r.position.y + 8.0, 96.0, r.size.y - 16.0)
+		CwUITheme.draw_chamfer_plate(self, pill, CwUITheme.VISOR_GREEN, CwUITheme.INK_BLACK, 2.2, 6.0, Vector2(2.0, 2.0), Color(0, 0, 0, 0), false)
+		draw_string(CwUITheme.font_black(), Vector2(pill.position.x + 6.0, pill.position.y + pill.size.y * 0.67), "ENTRA", HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 12.0, 13, CwUITheme.INK_BLACK)

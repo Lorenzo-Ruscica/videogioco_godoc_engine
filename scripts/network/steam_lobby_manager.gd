@@ -133,9 +133,12 @@ func open_invite_overlay() -> bool:
 			return true
 	# Copy room code when Steam overlay is not active
 	if is_instance_valid(_network_manager):
-		var code: String = encode_room_code(_network_manager.target_ip, _network_manager.listen_port)
+		var host_ip: String = _network_manager.get_best_host_ip()
+		var code: String = encode_room_code(host_ip, _network_manager.listen_port)
 		if DisplayServer.get_name() != "headless":
 			DisplayServer.clipboard_set(code)
+			if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD_PRIMARY):
+				DisplayServer.clipboard_set_primary(code)
 		status_message = "CODICE COPIATO: %s" % code
 		steam_status_changed.emit(is_steam_initialized, status_message)
 	return false
@@ -152,7 +155,7 @@ func _on_steam_lobby_created(connect_result: int, lobby_id: int) -> void:
 		_steam.call("setLobbyData", lobby_id, "game", "sotto_tensione")
 		_steam.call("setLobbyData", lobby_id, "name", "%s - Squadra" % steam_persona_name)
 		if is_instance_valid(_network_manager):
-			_steam.call("setLobbyData", lobby_id, "host_ip", _network_manager.target_ip)
+			_steam.call("setLobbyData", lobby_id, "host_ip", _network_manager.get_best_host_ip())
 			_steam.call("setLobbyData", lobby_id, "host_port", str(_network_manager.listen_port))
 
 	_start_peer_for_lobby(true, lobby_id)
@@ -217,32 +220,81 @@ func _on_steam_join_requested(lobby_id: int, _friend_id: int) -> void:
 	join_steam_lobby(lobby_id)
 
 
-static func encode_room_code(ip: String, port: int) -> String:
+static func encode_room_code(ip: String, port: int = NetworkManager.DEFAULT_PORT) -> String:
 	var parts: PackedStringArray = ip.strip_edges().split(".")
 	if parts.size() == 4:
 		var b0: int = clampi(int(parts[0]), 0, 255)
 		var b1: int = clampi(int(parts[1]), 0, 255)
 		var b2: int = clampi(int(parts[2]), 0, 255)
 		var b3: int = clampi(int(parts[3]), 0, 255)
-		return "ST-%02X%02X%02X%02X-%04X" % [b0, b1, b2, b3, clampi(port, 1024, 65535)]
-	return "%s:%d" % [ip, port]
+		var p: int = clampi(port, 1024, 65535)
+		if p == NetworkManager.DEFAULT_PORT:
+			return "ST-%02X%02X-%02X%02X" % [b0, b1, b2, b3]
+		return "ST-%02X%02X-%02X%02X-%04X" % [b0, b1, b2, b3, p]
+	return "%s:%d" % [ip.strip_edges(), clampi(port, 1024, 65535)]
+
+
+static func _is_hex_string(s: String) -> bool:
+	if s.is_empty():
+		return false
+	for i: int in range(s.length()):
+		var c: int = s.unicode_at(i)
+		var is_digit: bool = (c >= 48 and c <= 57)
+		var is_hex_upper: bool = (c >= 65 and c <= 70)
+		if not is_digit and not is_hex_upper:
+			return false
+	return true
 
 
 static func decode_room_code(raw: String) -> Dictionary:
-	var s: String = raw.strip_edges().to_upper()
-	if s.begins_with("ST-"):
-		var segs: PackedStringArray = s.split("-")
-		if segs.size() >= 3 and segs[1].length() == 8:
-			var hex_ip: String = segs[1]
+	var cleaned: String = raw.strip_edges().replace("\"", "").replace("'", "")
+	if cleaned.is_empty():
+		return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Inserisci il codice stanza o l'IP dell'amico."}
+
+	# Extract ST-... token even if pasted inside a chat message (e.g. "Codice: ST-0A2E-5509")
+	var upper: String = cleaned.to_upper()
+	var st_idx: int = upper.find("ST-")
+	if st_idx >= 0:
+		var token: String = upper.substr(st_idx).strip_edges()
+		var sp_idx: int = token.find(" ")
+		if sp_idx > 0:
+			token = token.substr(0, sp_idx)
+		var segs: PackedStringArray = token.split("-")
+		var hex_ip: String = ""
+		var port_val: int = NetworkManager.DEFAULT_PORT
+
+		# Short format: ST-AABB-CCDD or ST-AABB-CCDD-PPPP
+		if segs.size() >= 3 and segs[1].length() == 4 and segs[2].length() == 4:
+			hex_ip = segs[1] + segs[2]
+			if segs.size() >= 4 and not segs[3].is_empty():
+				if segs[3].length() != 4 or not _is_hex_string(segs[3]):
+					return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
+				port_val = clampi(("0x" + segs[3]).hex_to_int(), 1024, 65535)
+		# Legacy format: ST-AABBCCDD-PPPP or ST-AABBCCDD
+		elif segs.size() >= 2 and segs[1].length() == 8:
+			hex_ip = segs[1]
+			if segs.size() >= 3 and not segs[2].is_empty():
+				if segs[2].length() != 4 or not _is_hex_string(segs[2]):
+					return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
+				port_val = clampi(("0x" + segs[2]).hex_to_int(), 1024, 65535)
+
+		if hex_ip.length() == 8 and _is_hex_string(hex_ip):
 			var b0: int = ("0x" + hex_ip.substr(0, 2)).hex_to_int()
 			var b1: int = ("0x" + hex_ip.substr(2, 2)).hex_to_int()
 			var b2: int = ("0x" + hex_ip.substr(4, 2)).hex_to_int()
 			var b3: int = ("0x" + hex_ip.substr(6, 2)).hex_to_int()
-			var port_val: int = clampi(("0x" + segs[2]).hex_to_int(), 1024, 65535)
-			return {"ip": "%d.%d.%d.%d" % [b0, b1, b2, b3], "port": port_val, "valid": true}
-	var colon_parts: PackedStringArray = raw.strip_edges().split(":")
-	if colon_parts.size() == 2:
-		return {"ip": colon_parts[0], "port": clampi(int(colon_parts[1]), 1024, 65535), "valid": true}
-	if not raw.strip_edges().is_empty():
-		return {"ip": raw.strip_edges(), "port": NetworkManager.DEFAULT_PORT, "valid": true}
-	return {"ip": NetworkManager.DEFAULT_JOIN_IP, "port": NetworkManager.DEFAULT_PORT, "valid": false}
+			return {"ip": "%d.%d.%d.%d" % [b0, b1, b2, b3], "port": port_val, "valid": true, "error": ""}
+		return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Codice stanza non valido. Esempio: ST-0A2E-5509"}
+
+	# Direct IP:PORT or IP / hostname
+	var colon_parts: PackedStringArray = cleaned.split(":")
+	if colon_parts.size() == 2 and not colon_parts[0].is_empty() and colon_parts[1].is_valid_int():
+		return {
+			"ip": colon_parts[0].strip_edges(),
+			"port": clampi(int(colon_parts[1]), 1024, 65535),
+			"valid": true,
+			"error": "",
+		}
+	if cleaned.find(" ") == -1:
+		return {"ip": cleaned, "port": NetworkManager.DEFAULT_PORT, "valid": true, "error": ""}
+	return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Formato non riconosciuto. Incolla il codice ST-... oppure un IP."}

@@ -29,10 +29,16 @@ Gioco **horror industriale co-op online (1–4 giocatori)** in prima persona 3D 
 - Scorciatoie rete rapide: `F7` Host · `F8` Join (oltre al pannello **Co-op** nel Menù e alla consolle 3D nello `SpawnBay`)
 
 ### Giocare in Co-op (Linux / Windows)
-1. **Host:** dal Menù Principale clicca **`OSPITA CO-OP (HOST)`** → **`CREA LOBBY / AVVIA HOST`** (porta `7777` UDP) e clicca **`INVITA AMICI / COPIA CODICE STANZA`**.
-2. **Client (anche su Windows):** clicca **`UNISCITI A SQUADRA`**, incolla l'IP dell'Host (o il Codice Stanza `ST-...`) e clicca **`UNISCITI TRAMITE IP O CODICE`**.
-   - **Stessa LAN/Wi-Fi:** usa l'IP locale dell'Host (es. `192.168.1.X`).
-   - **Via Internet:** usa **Tailscale / ZeroTier / Radmin VPN** (zero configurazione router) oppure apri la porta **`7777 UDP`** sul router dell'Host.
+1. **Host (chi crea la partita):** dal Menù Principale clicca **`OSPITA CO-OP (HOST)`** → **`APRI STANZA CO-OP`**.
+   - Appare subito il **Codice Stanza** grande (es. `ST-0A2E-5509`) basato sull'IP reale della tua rete (Wi-Fi/LAN, VPN o Internet UPnP automatico).
+   - Clicca **`COPIA CODICE`** (diventa verde **`✓ COPIATO!`**) e invialo al tuo amico, poi clicca **`ENTRA IN PARTITA`** (gli amici possono entrare anche a partita già iniziata).
+2. **Client (anche su Windows):** clicca **`UNISCITI A SQUADRA`**:
+   - **Stesso Wi-Fi / LAN (1 clic):** la stanza dell'amico appare automaticamente in basso nella lista **`PARTITE APERTE SULLA TUA RETE WI-FI`** → clicca **`ENTRA`**.
+   - **Con Codice Stanza:** clicca **`INCOLLA`** (o `Ctrl+V`) e poi **`ENTRA NELLA PARTITA`**.
+   - **Da case diverse via Internet:** il gioco prova ad aprire automaticamente la porta **`7777 UDP`** tramite **UPnP** sul router dell'Host; se il router non supporta UPnP, usate **Tailscale / ZeroTier / Radmin VPN** (zero configurazione router) oppure aprite manualmente la porta `7777 UDP`.
+
+### Download Build Windows (`.exe`)
+Puoi scaricare direttamente l'archivio pronto per Windows (**`SottoTensione_Windows_x64.zip`**) dalla sezione **[GitHub Releases](https://github.com/Lorenzo-Ruscica/videogioco_godoc_engine/releases/latest)**, estrarlo e lanciare `SottoTensione.exe` senza dover installare Godot.
 
 ---
 

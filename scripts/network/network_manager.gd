@@ -12,14 +12,25 @@ const MAX_CLIENTS: int = 3
 const DEFAULT_JOIN_IP: String = "127.0.0.1"
 const USER_CFG_PATH: String = "user://network.cfg"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
+const LAN_DISCOVERY_PORT: int = 47777
+const LAN_DISCOVERY_MAGIC: String = "SOTTO_TENSIONE_LAN_V1"
+const CLIENT_CONNECT_TIMEOUT_SEC: float = 8.0
 
 signal mode_changed(new_mode: Mode)
 signal crew_roster_changed(slots_occupied: Array[bool])
+signal connection_status_changed(state: StringName, message: String)
+signal lan_lobbies_updated(lobbies: Array[Dictionary])
+signal host_addresses_updated()
 
 var mode: Mode = Mode.SOLO
 var listen_port: int = DEFAULT_PORT
 var target_ip: String = DEFAULT_JOIN_IP
 var peer_slots: Dictionary = {1: 0} # peer_id -> slot 0..3
+var is_client_connected: bool = false
+var is_client_connecting: bool = false
+var upnp_status: StringName = &"idle"
+var upnp_external_ip: String = ""
+var public_ip_external: String = ""
 
 var _main_scene: Node = null
 var _players_root: Node = null
@@ -34,6 +45,20 @@ var _items_by_id: Dictionary = {}
 var _player_sync_timer: float = 0.0
 var _world_sync_timer: float = 0.0
 var _host_forced_state_guard: bool = false
+var _connect_timeout_timer: float = 0.0
+var _host_session_id: String = ""
+var _lan_broadcaster: PacketPeerUDP = null
+var _lan_broadcast_timer: float = 0.0
+var _lan_listener: PacketPeerUDP = null
+var _lan_listening: bool = false
+var _lan_lobbies: Dictionary = {}
+var _lan_cleanup_timer: float = 0.0
+var _upnp_thread: Thread = null
+var _upnp_mapped_port: int = 0
+var _upnp_instance: UPNP = null
+var _public_ip_http: HTTPRequest = null
+var _public_ip_requested: bool = false
+var _suppress_idle_status_once: bool = false
 
 
 func _ready() -> void:
@@ -123,45 +148,61 @@ func get_active_player_count() -> int:
 
 
 func start_host(port: int = DEFAULT_PORT) -> Error:
+	_suppress_idle_status_once = true
 	disconnect_network()
 	listen_port = port
 	var enet := ENetMultiplayerPeer.new()
 	var err: Error = enet.create_server(port, MAX_CLIENTS)
 	if err != OK:
 		push_warning("NetworkManager: failed to start ENet host on port %d (%s)" % [port, error_string(err)])
+		connection_status_changed.emit(&"failed", "Porta %d già occupata o non disponibile." % port)
 		return err
 
 	_connect_multiplayer_signals()
 	multiplayer.multiplayer_peer = enet
 	mode = Mode.HOST
+	is_client_connected = false
+	is_client_connecting = false
+	_host_session_id = "%d_%d" % [Time.get_ticks_usec(), randi()]
 	peer_slots = {1: 0}
 	_ensure_local_player_registered(1, 0)
+	_start_lan_broadcaster()
+	_start_upnp_mapping_async(port)
+	request_public_ip_lookup()
 	_refresh_comms_consoles()
 	mode_changed.emit(mode)
+	connection_status_changed.emit(&"hosting", "Stanza aperta sulla porta %d" % port)
 	print("Phase 6 NetworkManager | HOSTING ENet server on port %d (max 4 players)" % port)
 	return OK
 
 
 func start_client(ip: String = DEFAULT_JOIN_IP, port: int = DEFAULT_PORT) -> Error:
+	_suppress_idle_status_once = true
 	disconnect_network()
-	target_ip = ip if not ip.is_empty() else DEFAULT_JOIN_IP
+	target_ip = ip.strip_edges() if not ip.strip_edges().is_empty() else DEFAULT_JOIN_IP
 	listen_port = port
 	var enet := ENetMultiplayerPeer.new()
 	var err: Error = enet.create_client(target_ip, listen_port)
 	if err != OK:
 		push_warning("NetworkManager: failed to connect ENet client to %s:%d (%s)" % [target_ip, listen_port, error_string(err)])
+		connection_status_changed.emit(&"failed", "Indirizzo non valido: %s:%d" % [target_ip, listen_port])
 		return err
 
 	_connect_multiplayer_signals()
 	multiplayer.multiplayer_peer = enet
 	mode = Mode.CLIENT
+	is_client_connected = false
+	is_client_connecting = true
+	_connect_timeout_timer = CLIENT_CONNECT_TIMEOUT_SEC
 	_refresh_comms_consoles()
 	mode_changed.emit(mode)
+	connection_status_changed.emit(&"connecting", "Connessione a %s:%d..." % [target_ip, listen_port])
 	print("Phase 6 NetworkManager | Connecting to %s:%d..." % [target_ip, listen_port])
 	return OK
 
 
 func attach_external_peer(peer: MultiplayerPeer, as_host: bool) -> Error:
+	_suppress_idle_status_once = true
 	disconnect_network()
 	if peer == null:
 		return ERR_INVALID_PARAMETER
@@ -169,25 +210,41 @@ func attach_external_peer(peer: MultiplayerPeer, as_host: bool) -> Error:
 	multiplayer.multiplayer_peer = peer
 	if as_host:
 		mode = Mode.HOST
+		is_client_connected = false
+		is_client_connecting = false
 		peer_slots = {1: 0}
 		_ensure_local_player_registered(1, 0)
 	else:
 		mode = Mode.CLIENT
+		is_client_connected = false
+		is_client_connecting = true
+		_connect_timeout_timer = CLIENT_CONNECT_TIMEOUT_SEC
 	_refresh_comms_consoles()
 	mode_changed.emit(mode)
+	connection_status_changed.emit(&"hosting" if as_host else &"connecting", "Steam P2P attivo" if as_host else "Connessione Steam P2P...")
 	print("Phase 8 NetworkManager | External MultiplayerPeer attached (as_host=%s)" % str(as_host))
 	return OK
 
 
 func disconnect_network() -> void:
+	_stop_lan_broadcaster()
+	_cleanup_upnp_mapping()
 	if multiplayer.has_multiplayer_peer():
 		multiplayer.multiplayer_peer = null
 	mode = Mode.SOLO
+	is_client_connected = false
+	is_client_connecting = false
+	_connect_timeout_timer = 0.0
+	_host_session_id = ""
 	peer_slots = {1: 0}
 	_cleanup_non_local_players()
 	_ensure_local_player_registered(1, 0)
 	_refresh_comms_consoles()
 	mode_changed.emit(mode)
+	if _suppress_idle_status_once:
+		_suppress_idle_status_once = false
+	else:
+		connection_status_changed.emit(&"idle", "Modalità solo (offline)")
 
 
 func _connect_multiplayer_signals() -> void:
@@ -233,22 +290,31 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connected_to_server() -> void:
+	is_client_connected = true
+	is_client_connecting = false
+	_connect_timeout_timer = 0.0
 	var my_id: int = multiplayer.get_unique_id()
 	print("Phase 6 NetworkManager | Connected to host! Assigned peer_id=%d" % my_id)
 	var local_pc: PlayerController = _get_local_player()
 	if is_instance_valid(local_pc):
 		local_pc.peer_id = my_id
 		local_pc.name = "Player_%d" % my_id
+	connection_status_changed.emit(&"connected", "Connesso alla squadra (%s)" % target_ip)
 
 
 func _on_connection_failed() -> void:
-	print("Phase 6 NetworkManager | Connection to %s:%d failed. Returning to SOLO." % [target_ip, listen_port])
+	var failed_addr: String = "%s:%d" % [target_ip, listen_port]
+	print("Phase 6 NetworkManager | Connection to %s failed. Returning to SOLO." % failed_addr)
+	_suppress_idle_status_once = true
 	disconnect_network()
+	connection_status_changed.emit(&"failed", "Impossibile raggiungere %s. Verifica codice, stanza aperta e Wi-Fi/VPN." % failed_addr)
 
 
 func _on_server_disconnected() -> void:
 	print("Phase 6 NetworkManager | Host disconnected. Returning to SOLO.")
+	_suppress_idle_status_once = true
 	disconnect_network()
+	connection_status_changed.emit(&"disconnected", "L'Host ha chiuso la stanza.")
 
 
 func _find_free_slot() -> int:
@@ -781,3 +847,380 @@ func _find_player_by_peer_id(p_id: int) -> PlayerController:
 		if child is PlayerController and (child as PlayerController).peer_id == p_id:
 			return child as PlayerController
 	return null
+
+
+func _exit_tree() -> void:
+	stop_lan_discovery()
+	_stop_lan_broadcaster()
+	_cleanup_upnp_mapping()
+
+
+func _process(delta: float) -> void:
+	# Client connection timeout guard so UI never hangs indefinitely
+	if mode == Mode.CLIENT and is_client_connecting and not is_client_connected:
+		_connect_timeout_timer -= delta
+		if _connect_timeout_timer <= 0.0:
+			var timed_out_addr: String = "%s:%d" % [target_ip, listen_port]
+			print("Phase 6 NetworkManager | Connection timeout to %s" % timed_out_addr)
+			_suppress_idle_status_once = true
+			disconnect_network()
+			connection_status_changed.emit(&"failed", "Tempo scaduto (%s). Verifica codice, stanza aperta e Wi-Fi/VPN." % timed_out_addr)
+
+	# Host LAN beacon broadcast
+	if mode == Mode.HOST and _lan_broadcaster != null:
+		_lan_broadcast_timer -= delta
+		if _lan_broadcast_timer <= 0.0:
+			_lan_broadcast_timer = 1.0
+			_send_lan_beacon()
+
+	# Client LAN discovery polling & stale lobby cleanup
+	if _lan_listening and _lan_listener != null:
+		_poll_lan_listener()
+		_lan_cleanup_timer += delta
+		if _lan_cleanup_timer >= 1.0:
+			_lan_cleanup_timer = 0.0
+			_prune_stale_lan_lobbies()
+
+
+func get_host_address_options() -> Array[Dictionary]:
+	var options: Array[Dictionary] = []
+	var seen: Dictionary = {}
+
+	# 1. UPnP external IP (direct Internet co-op without manual port forwarding)
+	if upnp_status == &"mapped" and _is_valid_ipv4(upnp_external_ip) and not seen.has(upnp_external_ip):
+		seen[upnp_external_ip] = true
+		options.append({
+			"tag": &"upnp",
+			"label": "INTERNET (AUTOMATICO)",
+			"ip": upnp_external_ip,
+			"hint": "UPnP attivo sul router: il tuo amico può entrare da casa sua con questo codice!",
+		})
+
+	# 2. Local VPN / LAN IPv4 addresses
+	var vpn_ips: Array[String] = []
+	var lan_ips: Array[String] = []
+	for raw_addr: String in IP.get_local_addresses():
+		var ip_s: String = raw_addr.strip_edges()
+		if not _is_valid_ipv4(ip_s):
+			continue
+		if ip_s.begins_with("127.") or ip_s.begins_with("169.254.") or ip_s == "0.0.0.0":
+			continue
+		if ip_s == "172.17.0.1" or ip_s == "172.18.0.1":
+			continue # Skip default Docker bridges
+		if _is_vpn_ipv4(ip_s):
+			if not vpn_ips.has(ip_s):
+				vpn_ips.append(ip_s)
+		else:
+			if not lan_ips.has(ip_s):
+				lan_ips.append(ip_s)
+
+	for vpn_ip: String in vpn_ips:
+		if not seen.has(vpn_ip):
+			seen[vpn_ip] = true
+			options.append({
+				"tag": &"vpn",
+				"label": "VPN (TAILSCALE / RADMIN)",
+				"ip": vpn_ip,
+				"hint": "Perfetto a distanza: entrambi dovete avere la VPN attiva (es. Tailscale o Radmin).",
+			})
+
+	for lan_ip: String in lan_ips:
+		if not seen.has(lan_ip):
+			seen[lan_ip] = true
+			options.append({
+				"tag": &"lan",
+				"label": "WI-FI / RETE LOCALE",
+				"ip": lan_ip,
+				"hint": "Funziona subito sulla stessa rete Wi-Fi/LAN (oppure il tuo amico ti vede in automatico).",
+			})
+
+	# 3. Public IP fallback (when router doesn't have UPnP enabled)
+	var pub_ip: String = public_ip_external if _is_valid_ipv4(public_ip_external) else (upnp_external_ip if _is_valid_ipv4(upnp_external_ip) else "")
+	if not pub_ip.is_empty() and not seen.has(pub_ip):
+		seen[pub_ip] = true
+		options.append({
+			"tag": &"public",
+			"label": "INTERNET (IP PUBBLICO)",
+			"ip": pub_ip,
+			"hint": "Richiede porta %d UDP aperta sul router. Senza toccare il router, usa Tailscale gratis." % listen_port,
+		})
+
+	if options.is_empty():
+		options.append({
+			"tag": &"local",
+			"label": "SOLO QUESTO PC",
+			"ip": DEFAULT_JOIN_IP,
+			"hint": "Nessuna rete Wi-Fi/LAN rilevata: funziona solo tra finestre sullo stesso PC.",
+		})
+
+	return options
+
+
+func get_best_host_ip() -> String:
+	var opts: Array[Dictionary] = get_host_address_options()
+	if not opts.is_empty():
+		return String(opts[0].get("ip", DEFAULT_JOIN_IP))
+	return DEFAULT_JOIN_IP
+
+
+func _get_primary_lan_ip() -> String:
+	for opt: Dictionary in get_host_address_options():
+		var t: StringName = opt.get("tag", &"") as StringName
+		if t == &"lan" or t == &"vpn":
+			return String(opt.get("ip", DEFAULT_JOIN_IP))
+	return get_best_host_ip()
+
+
+func _is_valid_ipv4(ip_s: String) -> bool:
+	if ip_s.find(":") != -1:
+		return false
+	var parts: PackedStringArray = ip_s.split(".")
+	if parts.size() != 4:
+		return false
+	for p: String in parts:
+		if p.is_empty() or not p.is_valid_int():
+			return false
+		var v: int = int(p)
+		if v < 0 or v > 255:
+			return false
+	return true
+
+
+func _is_vpn_ipv4(ip_s: String) -> bool:
+	var parts: PackedStringArray = ip_s.split(".")
+	if parts.size() != 4:
+		return false
+	var b0: int = int(parts[0])
+	var b1: int = int(parts[1])
+	# Tailscale / CGNAT 100.64.0.0/10
+	if b0 == 100 and b1 >= 64 and b1 <= 127:
+		return true
+	# Radmin VPN (26.x.x.x) & Hamachi (25.x.x.x)
+	if b0 == 26 or b0 == 25:
+		return true
+	return false
+
+
+func _get_local_host_name() -> String:
+	var slm: Node = get_tree().get_first_node_in_group("steam_lobby_manager") if get_tree() != null else null
+	if slm != null and bool(slm.get("is_steam_initialized")):
+		var persona: String = String(slm.get("steam_persona_name")).strip_edges()
+		if not persona.is_empty():
+			return persona
+	var env_user: String = OS.get_environment("USER").strip_edges()
+	if env_user.is_empty():
+		env_user = OS.get_environment("USERNAME").strip_edges()
+	if not env_user.is_empty():
+		return env_user.to_upper()
+	return "OPERATORE"
+
+
+func start_lan_discovery() -> void:
+	if _lan_listening:
+		lan_lobbies_updated.emit(get_discovered_lan_lobbies())
+		return
+	_lan_lobbies.clear()
+	_lan_listener = PacketPeerUDP.new()
+	var err: Error = _lan_listener.bind(LAN_DISCOVERY_PORT, "0.0.0.0")
+	if err != OK:
+		_lan_listener.close()
+		_lan_listener = null
+		_lan_listening = false
+		return
+	_lan_listening = true
+	_lan_cleanup_timer = 0.0
+	lan_lobbies_updated.emit(get_discovered_lan_lobbies())
+
+
+func stop_lan_discovery() -> void:
+	_lan_listening = false
+	if _lan_listener != null:
+		_lan_listener.close()
+		_lan_listener = null
+	_lan_lobbies.clear()
+
+
+func get_discovered_lan_lobbies() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for key: Variant in _lan_lobbies.keys():
+		var item: Variant = _lan_lobbies[key]
+		if item is Dictionary:
+			result.append((item as Dictionary).duplicate())
+	return result
+
+
+func _start_lan_broadcaster() -> void:
+	_stop_lan_broadcaster()
+	_lan_broadcaster = PacketPeerUDP.new()
+	_lan_broadcaster.set_broadcast_enabled(true)
+	_lan_broadcast_timer = 0.15
+
+
+func _stop_lan_broadcaster() -> void:
+	if _lan_broadcaster != null:
+		_lan_broadcaster.close()
+		_lan_broadcaster = null
+
+
+func _send_lan_beacon() -> void:
+	if _lan_broadcaster == null or mode != Mode.HOST:
+		return
+	var r_num: int = int(_main_scene.get("current_round")) if is_instance_valid(_main_scene) else 1
+	var lan_ip: String = _get_primary_lan_ip()
+	var payload: Dictionary = {
+		"magic": LAN_DISCOVERY_MAGIC,
+		"session_id": _host_session_id,
+		"host_name": _get_local_host_name(),
+		"ip": lan_ip,
+		"port": listen_port,
+		"players": peer_slots.size(),
+		"max_players": MAX_CLIENTS + 1,
+		"round": r_num,
+	}
+	var bytes: PackedByteArray = JSON.stringify(payload).to_utf8_buffer()
+	_lan_broadcaster.set_dest_address("255.255.255.255", LAN_DISCOVERY_PORT)
+	_lan_broadcaster.put_packet(bytes)
+	# Also unicast to localhost so 2 instances on the same PC discover each other seamlessly
+	_lan_broadcaster.set_dest_address("127.0.0.1", LAN_DISCOVERY_PORT)
+	_lan_broadcaster.put_packet(bytes)
+
+
+func _poll_lan_listener() -> void:
+	if _lan_listener == null:
+		return
+	var changed: bool = false
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+	while _lan_listener.get_available_packet_count() > 0:
+		var pkt: PackedByteArray = _lan_listener.get_packet()
+		var sender_ip: String = _lan_listener.get_packet_ip()
+		var txt: String = pkt.get_string_from_utf8()
+		var parsed: Variant = JSON.parse_string(txt)
+		if not (parsed is Dictionary):
+			continue
+		var data := parsed as Dictionary
+		if String(data.get("magic", "")) != LAN_DISCOVERY_MAGIC:
+			continue
+		var sid: String = String(data.get("session_id", ""))
+		if sid.is_empty() or (mode == Mode.HOST and sid == _host_session_id):
+			continue
+		var advertised_ip: String = String(data.get("ip", "")).strip_edges()
+		var connect_ip: String = sender_ip if _is_valid_ipv4(sender_ip) and not sender_ip.begins_with("127.") else advertised_ip
+		if connect_ip.is_empty() or not _is_valid_ipv4(connect_ip):
+			connect_ip = sender_ip if _is_valid_ipv4(sender_ip) else DEFAULT_JOIN_IP
+		var entry: Dictionary = {
+			"session_id": sid,
+			"host_name": String(data.get("host_name", "SQUADRA")),
+			"ip": connect_ip,
+			"port": clampi(int(data.get("port", DEFAULT_PORT)), 1024, 65535),
+			"players": clampi(int(data.get("players", 1)), 1, MAX_CLIENTS + 1),
+			"max_players": clampi(int(data.get("max_players", MAX_CLIENTS + 1)), 2, 4),
+			"round": maxi(int(data.get("round", 1)), 1),
+			"last_seen": now_sec,
+		}
+		var prev: Variant = _lan_lobbies.get(sid, null)
+		if prev == null or not (prev is Dictionary) or int((prev as Dictionary).get("players", -1)) != int(entry["players"]) or String((prev as Dictionary).get("ip", "")) != connect_ip:
+			changed = true
+		_lan_lobbies[sid] = entry
+	if changed:
+		lan_lobbies_updated.emit(get_discovered_lan_lobbies())
+
+
+func _prune_stale_lan_lobbies() -> void:
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+	var removed: bool = false
+	for sid: Variant in _lan_lobbies.keys().duplicate():
+		var item: Dictionary = _lan_lobbies[sid]
+		if now_sec - float(item.get("last_seen", 0.0)) > 4.0:
+			_lan_lobbies.erase(sid)
+			removed = true
+	if removed:
+		lan_lobbies_updated.emit(get_discovered_lan_lobbies())
+
+
+func _start_upnp_mapping_async(port: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_cleanup_upnp_mapping()
+	upnp_status = &"searching"
+	upnp_external_ip = ""
+	host_addresses_updated.emit()
+	_upnp_thread = Thread.new()
+	var err: Error = _upnp_thread.start(_upnp_worker.bind(port))
+	if err != OK:
+		_upnp_thread = null
+		upnp_status = &"unavailable"
+		host_addresses_updated.emit()
+
+
+func _upnp_worker(port: int) -> void:
+	var upnp := UPNP.new()
+	var disc: int = upnp.discover(1200, 2, "InternetGatewayDevice")
+	var mapped: bool = false
+	var ext_ip: String = ""
+	if disc == UPNP.UPNP_RESULT_SUCCESS:
+		var gw: UPNPDevice = upnp.get_gateway()
+		if gw != null and gw.is_valid_gateway():
+			var map_res: int = upnp.add_port_mapping(port, port, "SottoTensioneCoop", "UDP", 0)
+			ext_ip = upnp.query_external_address().strip_edges()
+			if map_res == UPNP.UPNP_RESULT_SUCCESS and _is_valid_ipv4(ext_ip):
+				mapped = true
+	call_deferred("_on_upnp_finished", mapped, ext_ip, port, upnp if mapped else null)
+
+
+func _on_upnp_finished(mapped: bool, ext_ip: String, port: int, upnp_obj: UPNP) -> void:
+	if _upnp_thread != null and _upnp_thread.is_started():
+		_upnp_thread.wait_to_finish()
+	_upnp_thread = null
+
+	if not is_inside_tree() or mode != Mode.HOST:
+		if upnp_obj != null and mapped:
+			upnp_obj.delete_port_mapping(port, "UDP")
+		return
+
+	if mapped:
+		_upnp_instance = upnp_obj
+		_upnp_mapped_port = port
+		upnp_external_ip = ext_ip
+		upnp_status = &"mapped"
+		print("Phase 8 NetworkManager | UPnP UDP:%d mapped! External IP: %s" % [port, ext_ip])
+	else:
+		if _is_valid_ipv4(ext_ip):
+			upnp_external_ip = ext_ip
+		upnp_status = &"unavailable"
+	host_addresses_updated.emit()
+
+
+func _cleanup_upnp_mapping() -> void:
+	if _upnp_thread != null and _upnp_thread.is_started():
+		_upnp_thread.wait_to_finish()
+	_upnp_thread = null
+	if _upnp_instance != null and _upnp_mapped_port > 0:
+		_upnp_instance.delete_port_mapping(_upnp_mapped_port, "UDP")
+	_upnp_instance = null
+	_upnp_mapped_port = 0
+	upnp_status = &"idle"
+
+
+func request_public_ip_lookup() -> void:
+	if DisplayServer.get_name() == "headless" or _public_ip_requested or not public_ip_external.is_empty():
+		return
+	if not is_inside_tree():
+		return
+	_public_ip_requested = true
+	if not is_instance_valid(_public_ip_http):
+		_public_ip_http = HTTPRequest.new()
+		_public_ip_http.name = "PublicIpLookup"
+		_public_ip_http.timeout = 3.5
+		add_child(_public_ip_http)
+		_public_ip_http.request_completed.connect(_on_public_ip_response)
+	var err: Error = _public_ip_http.request("https://api.ipify.org")
+	if err != OK:
+		_public_ip_requested = false
+
+
+func _on_public_ip_response(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+		var ip_s: String = body.get_string_from_utf8().strip_edges()
+		if _is_valid_ipv4(ip_s):
+			public_ip_external = ip_s
+			host_addresses_updated.emit()

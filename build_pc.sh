@@ -25,6 +25,7 @@ echo "=== [2/2] Build Windows Desktop PC ==="
 if [ -f "${TEMPLATE_DIR}/windows_release_x86_64.exe" ]; then
   godot --headless --path "$PROJECT_DIR" --export-release "Windows Desktop" "build/windows/SottoTensione.exe"
   cp -f steam_appid.txt build/windows/steam_appid.txt
+  rm -f build/SottoTensione_Windows_x64.zip
   (cd build/windows && zip -q -r ../SottoTensione_Windows_x64.zip SottoTensione.exe steam_appid.txt)
   echo "OK: Eseguibile Windows esportato in build/windows/SottoTensione.exe"
   echo "OK: Archivio pronto da inviare in build/SottoTensione_Windows_x64.zip"
