@@ -85,7 +85,7 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 - **Steam Lobby, Bilanciamento & Export PC (Fase 8):**
   - `scripts/network/steam_lobby_manager.gd` + `steam_appid.txt`: integrazione dinamica GodotSteam (`create_steam_lobby`, `join_steam_lobby`, overlay inviti, `+connect_lobby`, supporto `SteamMultiplayerPeer`) con fallback ENet e Codice Stanza rapido (`ST-...`) nel pannello Co-op di `UIManager`.
   - `scripts/world/game_balance.gd`: bilanciamento centralizzato Watt (`2500W`), cavi (`17.0m`/`16.5m`), torcia (`54s`), scaling entità/velocità per round & numero giocatori (`1–4`) e **Autodefibrillatore Solo** (`1` carica/turno su `PlayerController`).
-  - `export_presets.cfg` (Linux & Windows Desktop) + `./build_pc.sh` + `scripts/tools/pack_release_pck.gd` (build Linux testata in `build/linux/SottoTensione.x86_64`).
+  - `export_presets.cfg` (Linux & Windows Desktop) + `./build_pc.sh` + `scripts/tools/pack_release_pck.gd` (export ufficiali verificati con template `4.7.2.stable`: `build/windows/SottoTensione.exe`, `build/SottoTensione_Windows_x64.zip` e `build/linux/SottoTensione.x86_64`).
 
 ---
 
