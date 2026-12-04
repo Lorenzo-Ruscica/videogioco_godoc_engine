@@ -117,7 +117,13 @@ func _process(delta: float) -> void:
 		surge_light.light_energy = 2.2 + 1.4 * absf(sin(_clock * 28.0))
 
 	if _progress >= 1.0:
-		_detonate_at_terminal()
+		var is_client: bool = false
+		if is_inside_tree() and get_tree() != null:
+			var nm: Node = get_tree().get_first_node_in_group("network_manager")
+			if nm != null and nm.has_method("is_client_peer"):
+				is_client = bool(nm.call("is_client_peer"))
+		if not is_client:
+			_detonate_at_terminal()
 
 
 func _fizzle_out() -> void:

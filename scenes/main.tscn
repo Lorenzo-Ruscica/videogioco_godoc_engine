@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/procedural_facility_generator.gd" id="2_proc_gen"]
@@ -9,6 +9,12 @@
 [ext_resource type="Script" path="res://scripts/world/noise_bus.gd" id="7_noise_bus"]
 [ext_resource type="Script" path="res://scripts/world/facility_navigator.gd" id="8_nav"]
 [ext_resource type="Script" path="res://scripts/entities/entity_director.gd" id="9_director"]
+[ext_resource type="Script" path="res://scripts/world/game_loop_manager.gd" id="10_game_loop"]
+[ext_resource type="Script" path="res://scripts/network/network_manager.gd" id="11_net_mgr"]
+[ext_resource type="Script" path="res://scripts/network/voice_chat_manager.gd" id="12_voice_mgr"]
+[ext_resource type="Script" path="res://scripts/world/industrial_soundscape_manager.gd" id="13_soundscape"]
+[ext_resource type="Script" path="res://scripts/ui/ui_manager.gd" id="14_ui_mgr"]
+[ext_resource type="Script" path="res://scripts/network/steam_lobby_manager.gd" id="15_steam_mgr"]
 
 [sub_resource type="Environment" id="Environment_industrial"]
 background_mode = 1
@@ -27,8 +33,12 @@ glow_intensity = 0.42
 glow_bloom = 0.06
 glow_blend_mode = 1
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.022
-volumetric_fog_albedo = Color(0.02, 0.03, 0.05, 1)
+volumetric_fog_density = 0.026
+volumetric_fog_albedo = Color(0.56, 0.63, 0.74, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.56
+volumetric_fog_length = 40.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
 shader = ExtResource("5_retro_shader")
@@ -60,6 +70,24 @@ script = ExtResource("8_nav")
 
 [node name="EntityDirector" type="Node3D" parent="."]
 script = ExtResource("9_director")
+
+[node name="GameLoopManager" type="Node3D" parent="."]
+script = ExtResource("10_game_loop")
+
+[node name="NetworkManager" type="Node" parent="."]
+script = ExtResource("11_net_mgr")
+
+[node name="VoiceChatManager" type="Node" parent="."]
+script = ExtResource("12_voice_mgr")
+
+[node name="IndustrialSoundscapeManager" type="Node3D" parent="."]
+script = ExtResource("13_soundscape")
+
+[node name="UIManager" type="CanvasLayer" parent="."]
+script = ExtResource("14_ui_mgr")
+
+[node name="SteamLobbyManager" type="Node" parent="."]
+script = ExtResource("15_steam_mgr")
 
 [node name="Entities" type="Node3D" parent="."]
 

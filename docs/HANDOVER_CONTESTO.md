@@ -28,11 +28,12 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 
 ---
 
-## 3. Stato Attuale — Fasi 1–4 Completate (0 Errori / 0 Warning)
+## 3. Stato Attuale — Tutte le 8 Fasi Completate (Versione 1.0 Release-Ready · 0 Errori / 0 Warning)
 
 ### Controlli Attuali (InputMap salvato in `project.godot`)
 - `WASD` movimento, `Shift` corsa (rumorosa), `Spazio` salto
-- `E` (`interact`): raccogli / collega spina / leva / inserisci fusibile (o ricarica silenziosa torcia da pacco batteria); **tieni premuto `E` `3s`** per rianimare, **tieni premuto `E` `1.5s`** sulla consolle arancione sul retro dello `SpawnBay` per generare subito un nuovo round procedurale
+- `E` (`interact`): raccogli / collega spina / leva / inserisci fusibile (o ricarica silenziosa torcia da pacco batteria); **tieni premuto `E` `3s`** per rianimare un compagno `DOWNED`; **tieni premuto `E` `1.5s`** sulla consolle arancione sul retro dello `SpawnBay` per generare subito un nuovo round procedurale o chiudere l'estrazione
+- Pulsanti fisici su `CoopCommsConsole` (`SpawnBay`, lato sud-ovest) oppure `F7` (`net_host`) / `F8` (`net_join`) / argomenti `--host`, `--join=<ip>`, `--port=<p>` per sessioni Co-op `2–4` giocatori (configurazione opzionale `user://network.cfg`)
 - `Click Sinistro` (`primary_use`): accendi/spegni torcia a dinamo / trasmetti col walkie-talkie (PTT)
 - `F` (`tool_alt`): tieni premuto per girare la manovella della dinamo (ricarica + `18m` rumore) / premi per accendere-spegnere walkie-talkie
 - `V` (`push_to_talk`): alternativa PTT per walkie-talkie
@@ -64,6 +65,27 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
     - `scripts/entities/mangiacavi.gd` (`scenes/entities/mangiacavi.tscn` — `Spider.glb`, occhi `#00E5FF`, animazioni `Spider_Walk`/`Spider_Attack`)
     - `scripts/entities/sovraccarico_anomaly.gd` (`scenes/entities/sovraccarico_anomaly.tscn` — `Enemy_Flying.glb`, nucleo arco `#E040FB`)
     - `scripts/entities/parassita_radio.gd` (`scenes/entities/parassita_radio.tscn` — `Enemy_2Legs.glb` + `Radio.glb` + `Antenna_2.glb`, occhio `#AEEA00`)
+- **Loop Completo di Partita & Estrazione Diegetica (Fase 5):**
+  - `scripts/world/game_loop_manager.gd`: stati `INFILTRATION` → `TURBINE_STABILIZING` (`2.5s`) → `EXTRACTION_COUNTDOWN` (`90s`) → `ROUND_TRANSITION`.
+  - `scripts/world/extraction_zone.gd`: pedana fisica nello `SpawnBay` (`Props_Base.glb` + `4` colonnine LED angolari) con rilevamento automatico giocatori vivi (`3.0s`) + chiusura manuale dalla consolle posteriore (`Hold E 1.5s`) durante l'estrazione.
+  - `scripts/world/diegetic_countdown_panel.gd`: pannelli LED fisici 3D a `10` segmenti (`SpawnBay` + `TurbineHall`) e barra quota turni completati a `5` LED (`SpawnBay`), più fari di emergenza rossi (`EmergencyStrobe`, `omni_range = 2.9m`) e klaxon 3D (`DiegeticAudioSynth`).
+  - Passaggio automatico a `Round + 1` su estrazione riuscita (con respawn compagni `ELIMINATED` e nuova mappa procedurale) e reset su scadenza countdown/wipe totale.
+- **Multiplayer Co-op (2–4), Voce Spaziale 3D & Parassita Radio Completo (Fase 6):**
+  - `scripts/network/network_manager.gd`: ENet host-authoritative (`MAX_CLIENTS = 3`, porta `7777`), spawn multi-slot color-coded (`#F5B700`, `#FF6D00`, `#00B0FF`, `#FF3D00`), seed condiviso, indicizzazione deterministica nodi interattivi/cavi/fusibili/oggetti, replica `20 Hz` giocatori e `15 Hz` entità/`GameLoopManager`.
+  - `scripts/network/voice_chat_manager.gd`: cattura mic (`MicCapture` bus muto, `enable_input = true`), VoIP `16000 Hz` PCM16 via RPC unreliable-ordered, prossimità 3D con raycast Layer `1` occlusione muri (`850 Hz` LPF / `-8.5 dB`), relay lungo raggio sui `WalkieTalkie` accesi (statica + troncamento istantaneo su stun/down/eliminazione), e vault di clip vocali reali usate da `ParassitaRadio` (`build_warped_parasite_wav`).
+  - `scripts/world/coop_comms_console.gd`: postazione diegetica nello `SpawnBay` con 4 LED slot squadra e 2 pulsanti fisici (`Host` verde / `Join` ciano) + doppio kit torcia/walkie sullo scaffale iniziale.
+- **Direzione Artistica Finale, Nebbia Volumetrica & Sound Design (Fase 7):**
+  - `scripts/world/procedural_surface_detail.gd`: genera texture seamless `256x256` (`get_industrial_grain_texture()`, `get_water_ripple_texture()`) applicate in world-space da `cw_toon_surface.gdshader` e dalle pozzanghere stilizzate `cw_stylized_puddle.gdshader` (+ attenuazione outline a distanza su `cw_depth_normal_outline.gdshader`).
+  - Nebbia volumetrica calibrata su `WorldEnvironment` (`ambient_light_energy = 0.0`, `volumetric_fog_emission_energy = 0.0`) + `FogVolume` dedicati nei settori bui generati da `ProceduralFacilityGenerator`.
+  - `scripts/world/industrial_soundscape_manager.gd` + suoni estesi in `DiegeticAudioSynth`: ronzio `50Hz` continuo su generatori e cabine, ventilazione dei condotti, colpi meccanici su leve/spine/fusibili, passi 3D su metallo/acqua, archi elettrici e **taglio secco istantaneo** al blackout.
+- **Interfaccia Completa, Menù 3D, HUD & Impostazioni (Fase 7.5):**
+  - `scripts/ui/cw_ui_theme.gd` & `cw_widgets.gd` + font inclusi in `assets/fonts/` (`Montserrat-Black`, `Montserrat-Bold`, `LiberationMono-Bold`): UI custom cel-shaded a piastre smussate, ombre hard-edge, bande hazard e icone vettoriali.
+  - `scripts/ui/ui_manager.gd`: Menù Principale con telecamera 3D nello `SpawnBay` + `cw_ui_backdrop.gdshader`, selettore colore tuta, Pausa (`ESC`), pannello Co-op ENet e Impostazioni persistenti (`user://settings.cfg`: audio/voce, grafica/FOV/outline/nebbia, comandi/HUD).
+  - `scripts/ui/game_hud.gd`: HUD in-game con mirino contestuale + anello radiale `Hold E`, piastra operatore + Stamina sprint + oscilloscopio voce, telemetria strumento impugnato, header turno/estrazione e tessere squadra co-op.
+- **Steam Lobby, Bilanciamento & Export PC (Fase 8):**
+  - `scripts/network/steam_lobby_manager.gd` + `steam_appid.txt`: integrazione dinamica GodotSteam (`create_steam_lobby`, `join_steam_lobby`, overlay inviti, `+connect_lobby`, supporto `SteamMultiplayerPeer`) con fallback ENet e Codice Stanza rapido (`ST-...`) nel pannello Co-op di `UIManager`.
+  - `scripts/world/game_balance.gd`: bilanciamento centralizzato Watt (`2500W`), cavi (`17.0m`/`16.5m`), torcia (`54s`), scaling entità/velocità per round & numero giocatori (`1–4`) e **Autodefibrillatore Solo** (`1` carica/turno su `PlayerController`).
+  - `export_presets.cfg` (Linux & Windows Desktop) + `./build_pc.sh` + `scripts/tools/pack_release_pck.gd` (build Linux testata in `build/linux/SottoTensione.x86_64`).
 
 ---
 
@@ -80,13 +102,8 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 
 ---
 
-## 5. Prossimo Passo Pronto — Fase 5 (`Loop Completo di Partita & Estrazione`)
-Quando l'utente dice di procedere alla **Fase 5** dal nuovo PC, implementare:
-1. **`GameLoopManager`** (`scripts/world/game_loop_manager.gd`, host-authoritative):
-   - Collega il segnale/stato di attivazione di **`MainTurbine`** nella `TurbineHall` (alimentata + fusibile + leva ON).
-   - Alla riattivazione della turbina avvia la fase di **Estrazione**:
-     - Conto alla rovescia configurabile (es. `75s–90s`) mostrato solo **diegeticamente in 3D** (fari di emergenza rossi lampeggianti / allarme acustico / display o colonne LED sullo `SpawnBay` e sulle cabine — **zero HUD 2D!**).
-     - Chiama `entity_director.set_frenzy_mode(true)` per mandare le entità in stato di frenesia e accorciare i cooldown.
-   - **Zona di Estrazione nello `SpawnBay`** (area/consolle ascensore di servizio): quando tutti i giocatori vivi sono nell'area di estrazione (o azionano la leva di estrazione durante il countdown) → round vinto → chiamata a `main.start_next_round()` con nuova mappa procedurale e respawn di eventuali giocatori `ELIMINATED`.
-   - **Condizione di sconfitta / wipe:** se tutti i giocatori diventano `ELIMINATED` prima dell'estrazione → reset automatico di un nuovo round dallo `SpawnBay` (`main.start_next_round()`).
-2. Aggiornare `docs/ROADMAP.md` (`Fase 5 [x] Completata`) e questo file (`docs/HANDOVER_CONTESTO.md`) prima del push su GitHub.
+## 5. Stato Finale & Comandi Build PC
+Tutte le fasi **1 → 8** (inclusa l'interfaccia grafica completa stile *Content Warning* / *PEAK*) sono completate e verificate:
+- Per giocare o testare in **Co-op**: usa il Menù Principale (`OSPITA CO-OP` / `UNISCITI`) o la `CoopCommsConsole` nello `SpawnBay` / `F7` Host / `F8` Join / codici stanza `ST-...`.
+- Per generare la build PC (`build/linux/` e `build/windows/`): esegui `./build_pc.sh` (per l'eseguibile `.exe` Windows assicurati prima di aver installato i template di esportazione Godot `4.7.2.stable` tramite `Editor -> Gestisci modelli di esportazione`).
+- Se vuoi salvare tutto su GitHub per sincronizzare un altro PC: esegui `git add`, `git commit` e `git push origin main`.

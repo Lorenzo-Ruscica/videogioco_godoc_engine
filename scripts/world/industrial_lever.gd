@@ -16,6 +16,7 @@ var _emissive_materials: Array[StandardMaterial3D] = []
 var _handle_tween: Tween
 var _lever_top: Node3D
 var _base_rot_x: float = 0.0
+var _clunk_audio: AudioStreamPlayer3D = null
 
 @onready var lever_model: Node3D = $LeverModel
 @onready var status_fixture: Node3D = $StatusFixture
@@ -88,6 +89,13 @@ func _ready() -> void:
 	if is_instance_valid(interactable):
 		interactable.interacted.connect(_on_interacted)
 
+	_clunk_audio = AudioStreamPlayer3D.new()
+	_clunk_audio.name = "ClunkAudio"
+	_clunk_audio.max_distance = 12.0
+	_clunk_audio.unit_size = 2.2
+	_clunk_audio.volume_db = -4.0
+	add_child(_clunk_audio)
+
 	_apply_visual_state(false)
 
 
@@ -100,6 +108,9 @@ func set_lever_state(active: bool, animate: bool = true) -> void:
 	is_on = active
 	_apply_visual_state(animate)
 	if changed:
+		if animate and is_inside_tree() and is_instance_valid(_clunk_audio):
+			_clunk_audio.stream = DiegeticAudioSynth.get_heavy_lever_clunk(is_on)
+			_clunk_audio.play()
 		NoiseBus.emit_from(self, global_position, 7.0, 0.45, &"lever_toggle", self)
 		toggled.emit(is_on)
 

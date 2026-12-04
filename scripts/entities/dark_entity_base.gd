@@ -5,6 +5,11 @@ const GRAVITY_DEFAULT: float = 9.8
 const VOID_COLOR := Color("#121620")
 
 var frenzy_mode: bool = false
+var _remote_target_pos: Vector3 = Vector3.ZERO
+var _remote_target_yaw: float = 0.0
+var _remote_velocity: Vector3 = Vector3.ZERO
+var _remote_state_int: int = 0
+var _has_remote_snapshot: bool = false
 
 var _light_system: LightSystem = null
 var _noise_bus: NoiseBus = null
@@ -27,6 +32,39 @@ func _ready() -> void:
 	_rng.randomize()
 	_resolve_services()
 	_resolve_animation_player()
+
+
+func _is_network_client() -> bool:
+	if not is_inside_tree() or get_tree() == null:
+		return false
+	var nm: Node = get_tree().get_first_node_in_group("network_manager")
+	if nm != null and nm.has_method("is_client_peer"):
+		return bool(nm.call("is_client_peer"))
+	return false
+
+
+func apply_network_snapshot(pos: Vector3, yaw: float, vel: Vector3, state_int: int, is_frenzy: bool) -> void:
+	_remote_target_pos = pos
+	_remote_target_yaw = yaw
+	_remote_velocity = vel
+	_remote_state_int = state_int
+	frenzy_mode = is_frenzy
+	if not _has_remote_snapshot:
+		_has_remote_snapshot = true
+		global_position = pos
+		rotation.y = yaw
+
+
+func _process_network_proxy(delta: float) -> void:
+	if _has_remote_snapshot:
+		global_position = global_position.lerp(_remote_target_pos, clampf(14.0 * delta, 0.0, 1.0))
+		rotation.y = lerp_angle(rotation.y, _remote_target_yaw, clampf(12.0 * delta, 0.0, 1.0))
+		set("ai_state", _remote_state_int)
+
+
+func get_network_state_int() -> int:
+	var val: Variant = get("ai_state")
+	return int(val) if val != null else 0
 
 
 func _resolve_services() -> void:

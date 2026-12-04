@@ -1006,6 +1006,17 @@ func _populate_sectors(
 			RoomType.CONTAINMENT_CELL:
 				_dress_containment_cell(room, cell_zone, door_edges, sector_nodes, static_body, electrical_root, props_root, rng)
 
+		if r_type in [RoomType.FLOODED_CHAMBER, RoomType.CRYO_POD_CHAMBER, RoomType.HAZMAT_GAS_STORAGE, RoomType.REACTOR_COOLANT_PLANT, RoomType.TURBINE_HALL, RoomType.CONTAINMENT_CELL]:
+			var r_rect := room["rect"] as Rect2i
+			var r_center := Vector3(
+				(float(r_rect.position.x) + float(r_rect.size.x - 1) * 0.5) * CELL_SIZE,
+				1.6,
+				(float(r_rect.position.y) + float(r_rect.size.y - 1) * 0.5) * CELL_SIZE
+			)
+			var vol_size := Vector3(maxf(float(r_rect.size.x) * CELL_SIZE - 0.5, 2.5), 3.1, maxf(float(r_rect.size.y) * CELL_SIZE - 0.5, 2.5))
+			var fog_albedo := Color(0.55, 0.72, 0.85) if r_type in [RoomType.CRYO_POD_CHAMBER, RoomType.FLOODED_CHAMBER] else (Color(0.60, 0.76, 0.56) if r_type == RoomType.HAZMAT_GAS_STORAGE else Color(0.52, 0.58, 0.68))
+			_spawn_dark_sector_fog_volume(sector_nodes, r_center, vol_size, 0.055, fog_albedo)
+
 	# Add 2-3 procedural WaterPuddle + damaged cable hazards in corridors away from SpawnBay
 	var hazard_candidates: Array[Vector2i] = []
 	for c_var: Variant in corridor_cells:
@@ -1026,8 +1037,33 @@ func _populate_sectors(
 		if too_close:
 			continue
 		prev_hazard_cells.append(hc)
-		_spawn_puddle_and_damaged_cable(_cell_to_world(hc), electrical_root, rng)
+		var hc_world: Vector3 = _cell_to_world(hc)
+		_spawn_puddle_and_damaged_cable(hc_world, electrical_root, rng)
+		_spawn_dark_sector_fog_volume(sector_nodes, hc_world + Vector3(0.0, 1.4, 0.0), Vector3(3.6, 2.6, 3.6), 0.045, Color(0.50, 0.58, 0.68))
 		placed_corridor_hazards += 1
+
+
+func _spawn_dark_sector_fog_volume(
+	parent: Node3D,
+	world_pos: Vector3,
+	vol_size: Vector3,
+	density: float,
+	albedo: Color
+) -> FogVolume:
+	var fv := FogVolume.new()
+	fv.name = "DarkSectorFog"
+	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	fv.size = vol_size
+	fv.position = world_pos
+	var fm := FogMaterial.new()
+	fm.density = density
+	fm.albedo = albedo
+	fm.emission = Color.BLACK
+	fm.edge_fade = 0.28
+	fv.material = fm
+	fv.add_to_group("dark_fog_volumes")
+	parent.add_child(fv)
+	return fv
 
 
 func _create_ceiling_light_pair(
@@ -1064,6 +1100,35 @@ func _create_ceiling_light_pair(
 	}
 
 
+func _create_emergency_strobe(parent: Node3D, world_pos: Vector3) -> void:
+	var strobe := Node3D.new()
+	strobe.name = "EmergencyStrobe"
+	strobe.position = world_pos
+	strobe.add_to_group("emergency_strobes")
+
+	var fixture := LIGHT_FIXTURE_SCENE.instantiate() as Node3D
+	fixture.name = "StrobeFixture"
+	fixture.set_script(preload("res://scripts/world/light_fixture.gd"))
+	fixture.set("lamp_color", Color("#FF1744"))
+	fixture.set("emission_energy", 2.8)
+	fixture.set("lit_on_start", false)
+	fixture.transform = Transform3D(Basis.from_euler(Vector3(PI, 0.0, 0.0)).scaled(Vector3(0.55, 0.55, 0.55)), Vector3.ZERO)
+	strobe.add_child(fixture)
+
+	var omni := OmniLight3D.new()
+	omni.name = "StrobeLight"
+	omni.position = Vector3(0.0, -0.45, 0.0)
+	omni.light_color = Color("#FF1744")
+	omni.light_energy = 2.4
+	omni.omni_range = 2.9
+	omni.omni_attenuation = 1.4
+	omni.shadow_enabled = false
+	omni.visible = false
+	strobe.add_child(omni)
+
+	parent.add_child(strobe)
+
+
 func _place_solid_prop(
 	scene: PackedScene,
 	parent: Node3D,
@@ -1096,7 +1161,7 @@ func _create_aux_sector_panel(
 	electrical_root: Node3D,
 	sector_nodes: Node3D,
 	body: StaticBody3D,
-	watt_draw: float = 750.0,
+	watt_draw: float = GameBalance.AUX_SECTOR_WATTS,
 	panel_scene: PackedScene = PROP_COMPUTER_SMALL_SCENE
 ) -> PowerConsumer:
 	var xform: Transform3D = _slot_wall_xform(slot, 1.36)
@@ -1187,7 +1252,7 @@ func _dress_spawn_bay(
 
 	# East side: MainGenerator + mainframe telemetry + starter cables & strips
 	var gen := GENERATOR_SCENE.instantiate() as PowerGenerator
-	gen.max_watts = 2400.0
+	gen.max_watts = GameBalance.MAIN_GEN_WATTS
 	gen.transform = Transform3D(Basis.from_euler(Vector3(0.0, -PI * 0.25, 0.0)), Vector3(3.8, 0.0, 1.6))
 	electrical_root.add_child(gen)
 
@@ -1206,7 +1271,7 @@ func _dress_spawn_bay(
 		Vector3(2.4, 0.15, 4.1),
 	]
 	for idx: int in range(cable_spots.size()):
-		_spawn_cable(electrical_root, cable_spots[idx], 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), float(idx) * 0.45)
+		_spawn_cable(electrical_root, cable_spots[idx], GameBalance.STARTER_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), float(idx) * 0.45)
 
 	# West workbenches + starter gear (2 fuses, battery pack, flashlight, walkie-talkie)
 	_place_solid_prop(PROP_CRATE_LONG_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI * 0.5, 0.0)), Vector3(-2.85, 0.0, 2.2)), Vector3(2.55, 0.77, 0.8), 0.385)
@@ -1216,7 +1281,9 @@ func _dress_spawn_bay(
 	_spawn_item(FUSE_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 2.25), -0.3)
 	_spawn_item(BATTERY_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 2.85), 0.25)
 	_spawn_item(FLASHLIGHT_PICKUP_SCENE, props_root, Vector3(-2.85, 0.80, 3.55), -0.4)
+	_spawn_item(FLASHLIGHT_PICKUP_SCENE, props_root, Vector3(-3.05, 0.80, 3.20), 0.35)
 	_spawn_item(WALKIE_PICKUP_SCENE, props_root, Vector3(-2.70, 0.80, 4.15), 0.7)
+	_spawn_item(WALKIE_PICKUP_SCENE, props_root, Vector3(-2.50, 0.80, 3.85), -0.5)
 
 	# Decorative side shelves/lootbox/crates matching SpawnBay edges
 	_place_solid_prop(PROP_SHELF_TALL_SCENE, sector_nodes, body, Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(-4.6, 0.0, 5.2)), Vector3(2.0, 3.1, 0.8), 1.55)
@@ -1258,6 +1325,32 @@ func _dress_spawn_bay(
 		next_round_lever_activated.emit()
 	)
 
+	# Fase 5: Physical Extraction Pad + Diegetic 3D Countdown & Shift Quota Panels + Emergency Doorway Strobe
+	var ext_zone := ExtractionZone.new()
+	ext_zone.name = "ExtractionZone"
+	ext_zone.position = Vector3(-0.2, 0.0, 4.45)
+	sector_nodes.add_child(ext_zone)
+
+	var countdown_panel := DiegeticCountdownPanel.new()
+	countdown_panel.name = "SpawnCountdownPanel"
+	countdown_panel.quota_mode = false
+	countdown_panel.transform = Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(0.15, 1.85, 5.88))
+	sector_nodes.add_child(countdown_panel)
+
+	var quota_panel := DiegeticCountdownPanel.new()
+	quota_panel.name = "SpawnQuotaPanel"
+	quota_panel.quota_mode = true
+	quota_panel.transform = Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(1.4, 2.25, 5.88))
+	sector_nodes.add_child(quota_panel)
+
+	# Fase 6: Diegetic Co-op Comms Terminal (Host Beacon [Green] / Join Frequency [Cyan] + 4 Crew Slot LEDs)
+	var comms_console := CoopCommsConsole.new()
+	comms_console.name = "CoopCommsConsole"
+	comms_console.transform = Transform3D(Basis.from_euler(Vector3(0.0, PI, 0.0)), Vector3(-1.85, 0.0, 5.25))
+	sector_nodes.add_child(comms_console)
+
+	_create_emergency_strobe(sector_nodes, Vector3(0.0, 3.35, -1.75))
+
 	if room.is_empty() or cell_zone.is_empty() or door_edges.is_empty():
 		return
 
@@ -1278,6 +1371,7 @@ func _dress_central_hub(
 
 	var lp1: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(-2.0 if is_large else 0.0, 0.0, 0.0), Color("#FFD27D"), 2.1, 13.0, false)
 	var lp2: Dictionary = _create_ceiling_light_pair(sector_nodes, center + Vector3(2.0 if is_large else 0.0, 0.0, 0.0), Color("#FFD27D"), 2.1, 13.0, false) if is_large else lp1
+	_create_emergency_strobe(sector_nodes, Vector3(center.x, 3.65, center.z))
 
 	if is_large:
 		_place_solid_prop(PROP_BASE_SCENE, sector_nodes, body, Transform3D(Basis.IDENTITY, center), Vector3(2.3, 0.35, 2.3), 0.17)
@@ -1296,7 +1390,7 @@ func _dress_central_hub(
 	var relay := PowerConsumer.new()
 	relay.name = "HubRelayConsumer"
 	relay.consumer_name = "HubRelay"
-	relay.watt_draw = 120.0
+	relay.watt_draw = GameBalance.HUB_RELAY_WATTS
 	relay.requires_fuse = false
 	relay.switch_starts_on = true
 	relay.transform = Transform3D(relay_xform.basis, relay_xform.origin + Vector3(0.0, 0.95, 0.0))
@@ -1338,8 +1432,8 @@ func _dress_central_hub(
 	strip.position = center + strip_offset
 	electrical_root.add_child(strip)
 
-	_spawn_cable(electrical_root, center + Vector3(-2.1, 0.15, 1.5), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.4)
-	_spawn_cable(electrical_root, center + Vector3(1.8, 0.15, -1.8), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.6)
+	_spawn_cable(electrical_root, center + Vector3(-2.1, 0.15, 1.5), GameBalance.SECTOR_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.4)
+	_spawn_cable(electrical_root, center + Vector3(1.8, 0.15, -1.8), GameBalance.SECTOR_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.6)
 	_spawn_item(BATTERY_PICKUP_SCENE, props_root, center + Vector3(2.2, 0.15, -1.2), 0.2)
 	_spawn_item(WALKIE_PICKUP_SCENE, props_root, center + Vector3(-2.2, 0.15, -1.2), -0.35)
 
@@ -1376,7 +1470,7 @@ func _dress_substation(
 	var sub := PowerConsumer.new()
 	sub.name = "Substation_%d" % int(room["id"])
 	sub.consumer_name = sub.name
-	sub.watt_draw = 650.0 + float(variant * 50)
+	sub.watt_draw = GameBalance.SUBSTATION_BASE_WATTS + float(variant) * GameBalance.SUBSTATION_VARIANT_STEP_WATTS
 	sub.requires_fuse = true
 	sub.switch_starts_on = true
 	sub.transform = Transform3D(panel_xform.basis, panel_xform.origin + Vector3(0.0, 0.9, 0.0))
@@ -1433,8 +1527,8 @@ func _dress_substation(
 			var b2: Basis = sx.basis if slot_idx == 2 else sx.basis.scaled(Vector3(1.9, 1.0, 1.0))
 			_place_solid_prop(s_prop2, sector_nodes, body, Transform3D(b2, sx.origin), c_sz2, c_sz2.y * 0.5)
 
-	_spawn_cable(electrical_root, center + Vector3(-0.7, 0.15, 0.4), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.2)
-	_spawn_cable(electrical_root, center + Vector3(0.8, 0.15, -0.5), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.9)
+	_spawn_cable(electrical_root, center + Vector3(-0.7, 0.15, 0.4), GameBalance.SECTOR_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.2)
+	_spawn_cable(electrical_root, center + Vector3(0.8, 0.15, -0.5), GameBalance.SECTOR_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), -0.9)
 
 
 func _dress_storage_bay(
@@ -1874,10 +1968,11 @@ func _dress_turbine_hall(
 	var turbine := PowerConsumer.new()
 	turbine.name = "MainTurbine"
 	turbine.consumer_name = "MainTurbine"
-	turbine.watt_draw = 1100.0
+	turbine.watt_draw = GameBalance.MAIN_TURBINE_WATTS
 	turbine.requires_fuse = true
 	turbine.accepts_high_voltage = true
 	turbine.switch_starts_on = false
+	turbine.add_to_group("main_turbine")
 	turbine.transform = Transform3D(ctrl_xform.basis, ctrl_xform.origin + Vector3(0.0, 0.95, 0.0))
 
 	var in_sock := POWER_SOCKET_SCENE.instantiate() as PowerSocket
@@ -1915,7 +2010,22 @@ func _dress_turbine_hall(
 			_place_solid_prop(PROP_TV3_SCENE, sector_nodes, body, sx, Vector3(0.8, 2.2, 0.7), 1.1)
 
 	_spawn_item(FUSE_PICKUP_SCENE, props_root, center + Vector3(0.0, 0.25, 2.5), 0.3)
-	_spawn_cable(electrical_root, center + Vector3(1.6, 0.15, 1.9), 15.5, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.8)
+	_spawn_cable(electrical_root, center + Vector3(1.6, 0.15, 1.9), GameBalance.SECTOR_CABLE_LENGTH, false, Vector3(-0.5, 0.14, 0.0), Vector3(0.5, 0.14, 0.0), 0.8)
+
+	var rotor := PROP_TELEPORTER_2_SCENE.instantiate() as Node3D
+	rotor.name = "TurbineRotorNode"
+	rotor.position = center + Vector3(0.0, 3.85, 0.0)
+	rotor.scale = Vector3(1.1, 0.45, 1.1)
+	rotor.add_to_group("turbine_rotors")
+	sector_nodes.add_child(rotor)
+
+	var turbine_countdown := DiegeticCountdownPanel.new()
+	turbine_countdown.name = "TurbineCountdownPanel"
+	turbine_countdown.quota_mode = false
+	turbine_countdown.transform = Transform3D(ctrl_xform.basis, ctrl_xform.origin + ctrl_xform.basis.x * 0.95 + Vector3(0.0, 1.65, 0.0))
+	sector_nodes.add_child(turbine_countdown)
+
+	_create_emergency_strobe(sector_nodes, Vector3(center.x, 3.65, center.z))
 
 
 func _shuffle_dirs(arr: Array[Vector2i], rng: RandomNumberGenerator) -> void:

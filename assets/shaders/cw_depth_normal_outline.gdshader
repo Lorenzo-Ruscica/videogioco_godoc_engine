@@ -43,6 +43,12 @@ void fragment() {
 
 	vec3 vp_c = get_view_pos(uv, INV_PROJECTION_MATRIX);
 	float dc = clamp(-vp_c.z, 0.05, 80.0);
+	float dist_thickness_scale = mix(1.0, 0.65, smoothstep(8.0, 26.0, dc));
+	vec2 scaled_texel = texel * dist_thickness_scale;
+	uv_u = clamp(uv + vec2(0.0, scaled_texel.y), vec2(0.001), vec2(0.999));
+	uv_d = clamp(uv - vec2(0.0, scaled_texel.y), vec2(0.001), vec2(0.999));
+	uv_l = clamp(uv - vec2(scaled_texel.x, 0.0), vec2(0.001), vec2(0.999));
+	uv_r = clamp(uv + vec2(scaled_texel.x, 0.0), vec2(0.001), vec2(0.999));
 	float du = clamp(-get_view_pos(uv_u, INV_PROJECTION_MATRIX).z, 0.05, 80.0);
 	float dd = clamp(-get_view_pos(uv_d, INV_PROJECTION_MATRIX).z, 0.05, 80.0);
 	float dl = clamp(-get_view_pos(uv_l, INV_PROJECTION_MATRIX).z, 0.05, 80.0);

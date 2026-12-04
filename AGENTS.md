@@ -35,7 +35,7 @@
 - Use `snake_case` for file names, variables, functions, and signals.
 - Use `PascalCase` for node names and `class_name` declarations.
 - Prefer Godot signals for decoupling between scenes, gameplay systems, and diegetic feedback rather than hard-coded parent/sibling paths.
-- **100% Diegetic UI (No HUD):** Do not add 2D HUD bars, crosshair prompts, or overlay text; use physical 3D LEDs, gauges, and subtle emissive highlights on hovered interactables.
+- **UI & HUD Stilizzata + Diegetica:** oltre ai feedback diegetici 3D (LED, manometro, visiere), `UIManager` e `GameHUD` (`scripts/ui/`) forniscono Menù Principale 3D, Pausa (`ESC`), pannello Co-op, Impostazioni (`Audio/Voce`, `Grafica`, `Comandi/HUD`) e HUD cel-shaded vettoriale coordinata allo stile *Content Warning* / *PEAK* (attivabile/disattivabile nelle Impostazioni).
 - **Multiplayer Readiness:** Keep core state transitions (power grid, interactions, player states, AI) host-authoritative and cleanly decoupled from local presentation.
 
 ## Godot AI MCP Workflow

@@ -15,6 +15,7 @@ const EYE_COLOR := Color("#AEEA00")
 @export var hearing_multiplier: float = 1.4
 
 var ai_state: AiState = AiState.STALK_DARK
+var used_real_voice_mimic: bool = false
 
 var _lure_cooldown: float = 6.5
 var _lure_active_timer: float = 0.0
@@ -45,6 +46,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_anim_clock += delta
+	if _is_network_client():
+		_process_network_proxy(delta)
+		if _lure_active_timer > 0.0:
+			_lure_active_timer = maxf(0.0, _lure_active_timer - delta)
+		_update_visuals(Vector2(_remote_velocity.x, _remote_velocity.z).length())
+		return
 	_tick_action_lock(delta)
 	_apply_gravity(delta)
 	_lure_cooldown = maxf(0.0, _lure_cooldown - delta)
@@ -98,16 +105,51 @@ func _trigger_lure_broadcast() -> void:
 	ai_state = AiState.LURE_BROADCAST
 	_lure_active_timer = 1.6
 	_lure_cooldown = lure_interval_sec * (0.6 if frenzy_mode else 1.0)
-	if is_instance_valid(mimic_audio):
-		mimic_audio.play()
+
+	var raw_clip := PackedByteArray()
+	var seed_val: int = _rng.randi_range(100, 99999)
+	var vcm: VoiceChatManager = _get_voice_chat_manager()
+	if is_instance_valid(vcm) and vcm.has_captured_voice_clips():
+		raw_clip = vcm.get_random_raw_clip(_rng)
+
+	play_lure_broadcast(raw_clip, seed_val)
+
+	if is_inside_tree() and get_tree() != null:
+		var nm: Node = get_tree().get_first_node_in_group("network_manager")
+		if nm != null and nm.has_method("broadcast_parasite_lure"):
+			nm.call("broadcast_parasite_lure", self, raw_clip, seed_val)
+
 	NoiseBus.emit_from(self, global_position, 14.0, 0.70, &"parasite_lure", self)
+
+
+func play_lure_broadcast(raw_pcm16: PackedByteArray, seed_val: int) -> void:
+	ai_state = AiState.LURE_BROADCAST
+	_lure_active_timer = 1.6
+	var lure_stream: AudioStream = DiegeticAudioSynth.get_parasite_mimic_clip()
+	used_real_voice_mimic = false
+
+	var vcm: VoiceChatManager = _get_voice_chat_manager()
+	if not raw_pcm16.is_empty() and is_instance_valid(vcm):
+		lure_stream = vcm.build_warped_parasite_wav(raw_pcm16, seed_val)
+		used_real_voice_mimic = true
+
+	if is_instance_valid(mimic_audio):
+		mimic_audio.stream = lure_stream
+		mimic_audio.play()
 
 	if is_inside_tree() and get_tree() != null:
 		for node: Node in get_tree().get_nodes_in_group("walkie_talkies"):
 			if node is WalkieTalkie:
 				var walkie := node as WalkieTalkie
-				if walkie.radio_enabled and walkie.global_position.distance_to(global_position) <= 32.0:
-					walkie.trigger_parasite_lure(1.6)
+				if walkie.radio_enabled and walkie.global_position.distance_to(global_position) <= 36.0:
+					walkie.trigger_parasite_lure(1.6, lure_stream)
+
+
+func _get_voice_chat_manager() -> VoiceChatManager:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	var node: Node = get_tree().get_first_node_in_group("voice_chat_manager")
+	return node as VoiceChatManager if node is VoiceChatManager else null
 
 
 func _find_nearest_player(max_dist: float) -> PlayerController:

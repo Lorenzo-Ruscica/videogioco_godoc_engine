@@ -10,9 +10,9 @@ const LENS_ON := Color("#FFF4D2")
 const LENS_OFF := Color("#3A4A58")
 
 @export var starts_on: bool = false
-@export var max_battery_sec: float = 48.0
-@export var start_battery_ratio: float = 0.72
-@export var crank_charge_rate: float = 14.0
+@export var max_battery_sec: float = GameBalance.FLASHLIGHT_MAX_SEC
+@export var start_battery_ratio: float = GameBalance.FLASHLIGHT_START_RATIO
+@export var crank_charge_rate: float = GameBalance.FLASHLIGHT_CRANK_RATE
 @export var base_light_energy: float = 3.2
 @export var crank_noise_radius: float = 18.0
 @export var crank_noise_loudness: float = 0.95

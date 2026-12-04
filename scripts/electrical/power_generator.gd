@@ -3,13 +3,15 @@ extends Node3D
 
 signal state_changed()
 
-@export var max_watts: float = 2000.0
-@export var overload_trip_seconds: float = 2.5
+@export var max_watts: float = GameBalance.MAIN_GEN_WATTS
+@export var overload_trip_seconds: float = GameBalance.OVERLOAD_GRACE_SEC
 
 var current_watts: float = 0.0
 var breaker_closed: bool = true
 var breaker_tripped: bool = false
 var _overload_timer: float = 0.0
+var _hum_audio: AudioStreamPlayer3D = null
+var _transient_audio: AudioStreamPlayer3D = null
 
 @onready var breaker_lever: IndustrialLever = $BreakerLever
 @onready var watt_gauge: WattGauge3D = $WattGauge
@@ -25,7 +27,43 @@ func _ready() -> void:
 	if is_instance_valid(breaker_lever):
 		breaker_lever.set_lever_state(breaker_closed, false)
 		breaker_lever.toggled.connect(_on_breaker_toggled)
+	_ensure_audio_players()
+	_sync_audio_state()
 	_update_gauge()
+
+
+func _ensure_audio_players() -> void:
+	if _hum_audio == null:
+		_hum_audio = AudioStreamPlayer3D.new()
+		_hum_audio.name = "HumAudio"
+		_hum_audio.stream = DiegeticAudioSynth.get_mains_50hz_hum_loop()
+		_hum_audio.max_distance = 18.0
+		_hum_audio.unit_size = 2.6
+		_hum_audio.volume_db = -10.0
+		add_child(_hum_audio)
+	if _transient_audio == null:
+		_transient_audio = AudioStreamPlayer3D.new()
+		_transient_audio.name = "TransientAudio"
+		_transient_audio.max_distance = 26.0
+		_transient_audio.unit_size = 4.0
+		_transient_audio.volume_db = -4.0
+		add_child(_transient_audio)
+
+
+func _sync_audio_state() -> void:
+	if not is_inside_tree():
+		return
+	_ensure_audio_players()
+	if breaker_closed:
+		if not _hum_audio.playing:
+			_hum_audio.play()
+		var load_ratio: float = clampf(current_watts / maxf(max_watts, 1.0), 0.0, 1.2)
+		_hum_audio.pitch_scale = lerpf(0.98, 1.16, load_ratio)
+		_hum_audio.volume_db = lerpf(-11.0, -4.5, clampf(load_ratio, 0.0, 1.0))
+	else:
+		# Sharp instantaneous cut on blackout
+		if _hum_audio.playing:
+			_hum_audio.stop()
 
 
 func _process(delta: float) -> void:
@@ -44,6 +82,7 @@ func _process(delta: float) -> void:
 	else:
 		_overload_timer = maxf(0.0, _overload_timer - delta * 2.0)
 
+	_sync_audio_state()
 	_update_gauge()
 
 
@@ -69,11 +108,19 @@ func _update_gauge() -> void:
 
 
 func _on_breaker_toggled(active: bool) -> void:
+	var was_closed: bool = breaker_closed
 	breaker_closed = active
 	if active:
 		breaker_tripped = false
 		_overload_timer = 0.0
 	else:
 		current_watts = 0.0
+		if was_closed and is_inside_tree():
+			_ensure_audio_players()
+			if _hum_audio.playing:
+				_hum_audio.stop()
+			_transient_audio.stream = DiegeticAudioSynth.get_breaker_trip_blackout_sound()
+			_transient_audio.play()
+	_sync_audio_state()
 	_update_gauge()
 	state_changed.emit()

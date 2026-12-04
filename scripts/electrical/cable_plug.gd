@@ -5,6 +5,7 @@ signal socket_state_changed()
 
 var parent_cable: Node3D = null
 var attached_socket: PowerSocket = null
+var _plug_audio: AudioStreamPlayer3D = null
 
 @onready var cable_anchor: Marker3D = $CableAnchor
 
@@ -12,6 +13,12 @@ var attached_socket: PowerSocket = null
 func _ready() -> void:
 	super._ready()
 	add_to_group("cable_plugs")
+	_plug_audio = AudioStreamPlayer3D.new()
+	_plug_audio.name = "PlugAudio"
+	_plug_audio.max_distance = 10.0
+	_plug_audio.unit_size = 2.0
+	_plug_audio.volume_db = -5.0
+	add_child(_plug_audio)
 
 
 func get_cable_anchor_pos() -> Vector3:
@@ -51,6 +58,9 @@ func attach_to_socket(socket: PowerSocket) -> void:
 		interactable.set_highlighted(false)
 		interactable.interaction_enabled = true
 
+	if is_instance_valid(_plug_audio) and is_inside_tree():
+		_plug_audio.stream = DiegeticAudioSynth.get_plug_socket_thunk(true, socket.is_powered)
+		_plug_audio.play()
 	socket.connection_changed.emit()
 	socket_state_changed.emit()
 
@@ -81,5 +91,8 @@ func detach_from_socket(pop_impulse: Vector3 = Vector3.ZERO) -> void:
 	if is_instance_valid(interactable):
 		interactable.interaction_enabled = true
 
+	if is_instance_valid(_plug_audio) and is_inside_tree():
+		_plug_audio.stream = DiegeticAudioSynth.get_plug_socket_thunk(false, false)
+		_plug_audio.play()
 	old_socket.connection_changed.emit()
 	socket_state_changed.emit()

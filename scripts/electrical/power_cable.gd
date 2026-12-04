@@ -21,6 +21,7 @@ var _cable_mat_off: StandardMaterial3D
 var _cable_mat_on: StandardMaterial3D
 var _strip_mat_on: StandardMaterial3D
 var _damage_mat: StandardMaterial3D
+var _arc_audio: AudioStreamPlayer3D = null
 
 @onready var plug_a: CablePlug = $PlugA
 @onready var plug_b: CablePlug = $PlugB
@@ -80,6 +81,14 @@ func _ready() -> void:
 	_damage_mat.emission_enabled = true
 	_damage_mat.emission = Color("#40C4FF")
 	_damage_mat.emission_energy_multiplier = 1.8
+
+	_arc_audio = AudioStreamPlayer3D.new()
+	_arc_audio.name = "CableArcAudio"
+	_arc_audio.stream = DiegeticAudioSynth.get_electric_arc_sizzle_loop()
+	_arc_audio.max_distance = 10.0
+	_arc_audio.unit_size = 1.8
+	_arc_audio.volume_db = -9.0
+	add_child(_arc_audio)
 
 
 func get_damaged_world_position() -> Vector3:
@@ -185,6 +194,12 @@ func _update_damage_fx() -> void:
 		if active:
 			var t: float = float(Time.get_ticks_msec()) * 0.04
 			damage_light.light_energy = 1.2 + 1.0 * absf(sin(t) * cos(t * 1.7))
+	if is_instance_valid(_arc_audio) and is_inside_tree():
+		_arc_audio.global_position = mid_pos
+		if active and not _arc_audio.playing:
+			_arc_audio.play()
+		elif not active and _arc_audio.playing:
+			_arc_audio.stop()
 
 
 func _rebuild_mesh() -> void:

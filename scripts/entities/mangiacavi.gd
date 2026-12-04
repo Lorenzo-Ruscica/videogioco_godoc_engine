@@ -48,6 +48,10 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_anim_clock += delta
+	if _is_network_client():
+		_process_network_proxy(delta)
+		_update_visual_anim(Vector2(_remote_velocity.x, _remote_velocity.z).length())
+		return
 	_tick_action_lock(delta)
 	_apply_gravity(delta)
 

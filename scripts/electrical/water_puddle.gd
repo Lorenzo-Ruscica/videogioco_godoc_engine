@@ -1,10 +1,14 @@
 class_name WaterPuddle
 extends Area3D
 
+const PUDDLE_SHADER: Shader = preload("res://assets/shaders/cw_stylized_puddle.gdshader")
+
 @export var puddle_radius: float = 1.65
 
 var is_electrified: bool = false
 var _player_cooldowns: Dictionary = {}
+var _puddle_shader_mat: ShaderMaterial = null
+var _arc_audio: AudioStreamPlayer3D = null
 
 @onready var puddle_mesh: MeshInstance3D = $PuddleMesh
 @onready var arc_sparks: GPUParticles3D = $ArcSparks
@@ -16,7 +20,15 @@ func _ready() -> void:
 	collision_mask = 2
 	monitoring = true
 	monitorable = false
+	add_to_group("water_puddles")
 	_build_puddle_mesh()
+	_arc_audio = AudioStreamPlayer3D.new()
+	_arc_audio.name = "PuddleArcAudio"
+	_arc_audio.stream = DiegeticAudioSynth.get_electric_arc_sizzle_loop()
+	_arc_audio.max_distance = 11.0
+	_arc_audio.unit_size = 2.0
+	_arc_audio.volume_db = -7.0
+	add_child(_arc_audio)
 	_set_electrified_visuals(false)
 
 
@@ -52,13 +64,12 @@ func _build_puddle_mesh() -> void:
 	var arr_mesh := ArrayMesh.new()
 	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var water_mat := StandardMaterial3D.new()
-	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.albedo_color = Color(0.03, 0.07, 0.11, 0.90)
-	water_mat.metallic = 0.45
-	water_mat.roughness = 0.04
+	_puddle_shader_mat = ShaderMaterial.new()
+	_puddle_shader_mat.shader = PUDDLE_SHADER
+	_puddle_shader_mat.set_shader_parameter("ripple_tex", ProceduralSurfaceDetail.get_water_ripple_texture())
+	_puddle_shader_mat.set_shader_parameter("electrified", 0.0)
 	puddle_mesh.mesh = arr_mesh
-	puddle_mesh.material_override = water_mat
+	puddle_mesh.material_override = _puddle_shader_mat
 
 
 func _physics_process(delta: float) -> void:
@@ -97,7 +108,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _set_electrified_visuals(active: bool) -> void:
+	if is_instance_valid(_puddle_shader_mat):
+		_puddle_shader_mat.set_shader_parameter("electrified", 1.0 if active else 0.0)
 	if is_instance_valid(arc_sparks):
 		arc_sparks.emitting = active
 	if is_instance_valid(arc_light):
 		arc_light.visible = active
+	if is_instance_valid(_arc_audio) and is_inside_tree():
+		if active and not _arc_audio.playing:
+			_arc_audio.play()
+		elif not active and _arc_audio.playing:
+			_arc_audio.stop()

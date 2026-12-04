@@ -2,12 +2,14 @@ class_name PowerConsumer
 extends Node3D
 
 signal consumer_changed()
+signal power_state_changed(powered: bool)
 
 @export var consumer_name: String = "Substation"
 @export var watt_draw: float = 900.0
 @export var requires_fuse: bool = false
 @export var accepts_high_voltage: bool = false
 @export var switch_starts_on: bool = true
+@export var locked_online: bool = false
 @export var controlled_lights: Array[NodePath] = []
 @export var controlled_emissives: Array[NodePath] = []
 
@@ -21,6 +23,8 @@ var _base_energies: Dictionary = {}
 var _resolved_lights: Array[Light3D] = []
 var _resolved_emissives: Array[Node] = []
 var _output_sockets: Array[PowerSocket] = []
+var _cabinet_hum_audio: AudioStreamPlayer3D = null
+var _relay_audio: AudioStreamPlayer3D = null
 
 @onready var input_socket: PowerSocket = get_node_or_null("InputSocket") as PowerSocket
 @onready var fuse_socket: FuseSocket = get_node_or_null("FuseSocket") as FuseSocket
@@ -67,7 +71,27 @@ func _ready() -> void:
 	for em: Node in direct_emissives:
 		register_emissive(em)
 
+	_ensure_audio_players()
 	set_powered_state(false, false)
+
+
+func _ensure_audio_players() -> void:
+	if _cabinet_hum_audio == null:
+		_cabinet_hum_audio = AudioStreamPlayer3D.new()
+		_cabinet_hum_audio.name = "CabinetHumAudio"
+		_cabinet_hum_audio.stream = DiegeticAudioSynth.get_substation_hum_loop()
+		_cabinet_hum_audio.max_distance = 11.0
+		_cabinet_hum_audio.unit_size = 1.8
+		_cabinet_hum_audio.volume_db = -15.0
+		add_child(_cabinet_hum_audio)
+	if _relay_audio == null:
+		_relay_audio = AudioStreamPlayer3D.new()
+		_relay_audio.name = "RelayAudio"
+		_relay_audio.stream = DiegeticAudioSynth.get_substation_power_on_clunk()
+		_relay_audio.max_distance = 14.0
+		_relay_audio.unit_size = 2.4
+		_relay_audio.volume_db = -6.0
+		add_child(_relay_audio)
 
 
 func register_light(light: Light3D) -> void:
@@ -116,18 +140,35 @@ func is_demanding_power() -> bool:
 
 
 func set_powered_state(powered: bool, high_load_flicker: bool) -> void:
-	is_powered = powered
-	is_flickering = high_load_flicker and powered
+	var prev_powered: bool = is_powered
+	var effective_powered: bool = true if locked_online else powered
+	is_powered = effective_powered
+	is_flickering = high_load_flicker and effective_powered
 
 	for light: Light3D in _resolved_lights:
 		if is_instance_valid(light):
-			light.visible = powered
+			light.visible = effective_powered
 			if not is_flickering:
 				light.light_energy = float(_base_energies.get(light.get_instance_id(), light.light_energy))
 
 	for em: Node in _resolved_emissives:
 		if is_instance_valid(em) and em.has_method("set_lit"):
-			em.call("set_lit", powered)
+			em.call("set_lit", effective_powered)
+
+	if prev_powered != is_powered:
+		if is_inside_tree():
+			_ensure_audio_players()
+			if is_powered:
+				_relay_audio.play()
+				if not _cabinet_hum_audio.playing:
+					_cabinet_hum_audio.play()
+			else:
+				if _cabinet_hum_audio.playing:
+					_cabinet_hum_audio.stop()
+		power_state_changed.emit(is_powered)
+	if is_inside_tree() and is_instance_valid(_cabinet_hum_audio) and is_powered:
+		_cabinet_hum_audio.volume_db = -12.0 if is_flickering else -15.5
+		_cabinet_hum_audio.pitch_scale = 1.08 if is_flickering else 1.0
 
 
 func _on_lever_toggled(active: bool) -> void:

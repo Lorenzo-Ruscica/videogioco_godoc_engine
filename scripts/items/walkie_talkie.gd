@@ -194,6 +194,13 @@ func _check_other_walkie_transmitting() -> bool:
 			continue
 		if node is WalkieTalkie and (node as WalkieTalkie).is_transmitting:
 			return true
+	var players_root: Node = get_tree().current_scene.get_node_or_null("Players") if get_tree().current_scene != null else null
+	if players_root != null:
+		for p_node: Node in players_root.get_children():
+			if p_node is PlayerController:
+				var pc := p_node as PlayerController
+				if pc != _connected_holder and pc.net_radio_transmitting and pc.current_state == PlayerController.State.NORMAL:
+					return true
 	return false
 
 
@@ -215,12 +222,22 @@ func _update_static_audio() -> void:
 		static_audio.stop()
 
 
-func trigger_parasite_lure(duration: float = 1.6) -> void:
+func trigger_parasite_lure(duration: float = 1.6, custom_stream: AudioStream = null) -> void:
 	if not radio_enabled:
 		return
 	_parasite_lure_timer = duration
 	if is_instance_valid(squelch_audio):
-		squelch_audio.stream = DiegeticAudioSynth.get_parasite_mimic_clip()
+		squelch_audio.stream = custom_stream if custom_stream != null else DiegeticAudioSynth.get_parasite_mimic_clip()
+		squelch_audio.play()
+	_update_visual_state()
+
+
+func trigger_remote_cutoff_squelch() -> void:
+	if not radio_enabled:
+		return
+	_cutoff_flash_timer = 0.45
+	if is_instance_valid(squelch_audio):
+		squelch_audio.stream = DiegeticAudioSynth.get_ptt_squelch(true)
 		squelch_audio.play()
 	_update_visual_state()
 

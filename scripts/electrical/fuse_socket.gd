@@ -4,6 +4,7 @@ extends Node3D
 signal fuse_changed()
 
 var installed_fuse: PickupItem = null
+var _fuse_audio: AudioStreamPlayer3D = null
 
 @onready var fuse_mount: Marker3D = $FuseMount
 @onready var status_led: LightFixture = $StatusLed
@@ -15,6 +16,12 @@ func _ready() -> void:
 		interactable.interacted.connect(_on_interacted)
 	if is_instance_valid(status_led):
 		status_led.set_lit(false)
+	_fuse_audio = AudioStreamPlayer3D.new()
+	_fuse_audio.name = "FuseAudio"
+	_fuse_audio.max_distance = 9.0
+	_fuse_audio.unit_size = 1.8
+	_fuse_audio.volume_db = -5.0
+	add_child(_fuse_audio)
 
 
 func has_valid_fuse() -> bool:
@@ -40,6 +47,9 @@ func _on_interacted(interactor: Node3D) -> void:
 				fuse.rotation = Vector3.ZERO
 				if is_instance_valid(status_led):
 					status_led.set_lit(true)
+				if is_instance_valid(_fuse_audio) and is_inside_tree():
+					_fuse_audio.stream = DiegeticAudioSynth.get_fuse_snap(true)
+					_fuse_audio.play()
 				fuse_changed.emit()
 	else:
 		var fuse: PickupItem = installed_fuse
@@ -53,4 +63,7 @@ func _on_interacted(interactor: Node3D) -> void:
 			fuse.on_dropped(world_root, fuse_mount.global_transform, Vector3(0.0, 0.5, 0.8))
 		if is_instance_valid(status_led):
 			status_led.set_lit(false)
+		if is_instance_valid(_fuse_audio) and is_inside_tree():
+			_fuse_audio.stream = DiegeticAudioSynth.get_fuse_snap(false)
+			_fuse_audio.play()
 		fuse_changed.emit()
