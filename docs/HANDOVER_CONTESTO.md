@@ -106,11 +106,11 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 ---
 
 ## 5. Stato Ultima Sessione (Passaggio all'Altro PC) & Comandi Build PC
-Tutte le fasi **1 → 8** + **UI/HUD completa** + **Co-op UX Overhaul (`v1.1.0`)** sono completate, verificate e sincronizzate su GitHub:
-- **GitHub Release Windows pubblicata (`v1.1.0`):** `https://github.com/Lorenzo-Ruscica/videogioco_godoc_engine/releases/tag/v1.1.0` (asset `SottoTensione_Windows_x64.zip`, `41 MB`, contenente `SottoTensione.exe` + `steam_appid.txt` pronti da estrarre e avviare senza Godot).
-- **Co-op v1.1 pronto al playtest:**
-  - `1. CREA STANZA (HOST)`: guida in 3 passaggi, `APRI STANZA CO-OP`, codice corto `ST-XXXX-XXXX` sull'IP reale (`WI-FI / LAN`, `VPN` Tailscale/Radmin, `INTERNET` con UPnP automatico), pulsante `COPIA CODICE` (`✓ COPIATO!`) e slot squadra `1/4..4/4` live.
-  - `2. ENTRA IN STANZA (AMICO)`: campo pulito + pulsante `INCOLLA` + ricerca automatica partite sul Wi-Fi (`UDP 47777`) per entrare con 1 clic + errori/timeout chiari (`8s`).
+Tutte le fasi **1 → 8** + **UI/HUD completa** + **Co-op Online Zero-Config (`v1.2.0`)** sono completate, verificate e sincronizzate su GitHub:
+- **GitHub Release Windows pubblicata (`v1.2.0`):** `https://github.com/Lorenzo-Ruscica/videogioco_godoc_engine/releases/tag/v1.2.0` (asset `SottoTensione_Windows_x64.zip`, `~40.5 MB`, contenente `SottoTensione.exe` + `steam_appid.txt` pronti da estrarre e avviare senza Godot).
+- **Co-op v1.2 Zero-Config pronto al playtest:**
+  - `1. CREA STANZA (HOST)`: genera codice corto **`ST-XXXXXX`** su `OnlineRoomPeer` (WebSocket TLS Cloud + STUN UDP Hole-Punching P2P), funziona subito da case/operatori diversi (Iliad MAP-E, Fastweb CGNAT, TIM, Hotspot 4G/5G) e sullo stesso Wi-Fi senza aprire porte sul router né VPN, con opzione `SOLO LAN OFFLINE` per reti senza Internet.
+  - `2. ENTRA IN STANZA (AMICO)`: incolla il codice `ST-XXXXXX` (o entra con 1 clic dalla lista Wi-Fi `UDP 47777` con subnet broadcast reale e filtro VirtualBox/WSL).
   - Nota: in `addons/` è presente solo `addons/godot_ai` (il binario C++ `GodotSteam` non è ancora installato; per giocare da reti diverse senza aprire porte sul router, il metodo più immediato è **UPnP automatico** oppure **Tailscale / Radmin VPN**).
 - **Prossimi passi suggeriti sull'altro PC:**
   1. `git pull origin main` e apertura progetto in Godot `4.7.2-stable`.
