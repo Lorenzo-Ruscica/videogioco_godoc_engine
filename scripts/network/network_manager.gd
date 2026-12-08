@@ -14,7 +14,7 @@ const USER_CFG_PATH: String = "user://network.cfg"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 const LAN_DISCOVERY_PORT: int = 47777
 const LAN_DISCOVERY_MAGIC: String = "SOTTO_TENSIONE_LAN_V1"
-const CLIENT_CONNECT_TIMEOUT_SEC: float = 8.0
+const CLIENT_CONNECT_TIMEOUT_SEC: float = 12.0
 
 signal mode_changed(new_mode: Mode)
 signal crew_roster_changed(slots_occupied: Array[bool])
@@ -31,6 +31,11 @@ var is_client_connecting: bool = false
 var upnp_status: StringName = &"idle"
 var upnp_external_ip: String = ""
 var public_ip_external: String = ""
+var online_room_code: String = ""
+var online_relay_ready: bool = false
+var online_transport_text: String = ""
+var is_using_online_peer: bool = false
+var _online_peer: OnlineRoomPeer = null
 
 var _main_scene: Node = null
 var _players_root: Node = null
@@ -226,11 +231,109 @@ func attach_external_peer(peer: MultiplayerPeer, as_host: bool) -> Error:
 	return OK
 
 
+func start_online_host() -> Error:
+	_suppress_idle_status_once = true
+	disconnect_network()
+	var lan_ips: Array[String] = _collect_real_lan_and_vpn_ips()
+	var peer := OnlineRoomPeer.new()
+	var err: Error = peer.create_host(MAX_CLIENTS, lan_ips)
+	if err != OK:
+		connection_status_changed.emit(&"failed", "Impossibile avviare la stanza online.")
+		return err
+
+	_online_peer = peer
+	is_using_online_peer = true
+	online_room_code = peer.room_code
+	online_relay_ready = false
+	online_transport_text = "CONNESSIONE CLOUD..."
+	peer.room_ready.connect(_on_online_room_ready)
+	peer.transport_status_changed.connect(_on_online_transport_status)
+
+	_connect_multiplayer_signals()
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.HOST
+	is_client_connected = false
+	is_client_connecting = false
+	_host_session_id = "%d_%d" % [Time.get_ticks_usec(), randi()]
+	peer_slots = {1: 0}
+	_ensure_local_player_registered(1, 0)
+	_start_lan_broadcaster()
+	_refresh_comms_consoles()
+	mode_changed.emit(mode)
+	connection_status_changed.emit(&"hosting", "Apertura stanza online %s..." % online_room_code)
+	print("Phase 8 NetworkManager | HOSTING OnlineRoomPeer (%s)" % online_room_code)
+	return OK
+
+
+func start_online_client(room_code_or_token: String) -> Error:
+	_suppress_idle_status_once = true
+	disconnect_network()
+	var token6: String = room_code_or_token.strip_edges().to_upper()
+	if token6.begins_with("ST-"):
+		token6 = token6.substr(3)
+	var lan_ips: Array[String] = _collect_real_lan_and_vpn_ips()
+	var peer := OnlineRoomPeer.new()
+	var err: Error = peer.create_client(token6, lan_ips)
+	if err != OK:
+		var reason: String = peer.failure_reason if not peer.failure_reason.is_empty() else "Codice stanza non valido."
+		connection_status_changed.emit(&"failed", reason)
+		return err
+
+	_online_peer = peer
+	is_using_online_peer = true
+	online_room_code = peer.room_code
+	online_relay_ready = false
+	online_transport_text = "CONNESSIONE CLOUD..."
+	peer.transport_status_changed.connect(_on_online_transport_status)
+
+	_connect_multiplayer_signals()
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.CLIENT
+	is_client_connected = false
+	is_client_connecting = true
+	_connect_timeout_timer = CLIENT_CONNECT_TIMEOUT_SEC
+	target_ip = online_room_code
+	_refresh_comms_consoles()
+	mode_changed.emit(mode)
+	connection_status_changed.emit(&"connecting", "Ingresso nella stanza %s" % online_room_code)
+	print("Phase 8 NetworkManager | Connecting via OnlineRoomPeer to %s..." % online_room_code)
+	return OK
+
+
+func join_from_decoded(decoded: Dictionary) -> Error:
+	if String(decoded.get("mode", "direct")) == "online":
+		return start_online_client(String(decoded.get("room_token", decoded.get("room_code", ""))))
+	return start_client(String(decoded.get("ip", DEFAULT_JOIN_IP)), int(decoded.get("port", DEFAULT_PORT)))
+
+
+func _on_online_room_ready(code: String) -> void:
+	online_room_code = code
+	online_relay_ready = true
+	host_addresses_updated.emit()
+	connection_status_changed.emit(&"hosting", "Stanza pronta: %s" % code)
+	print("Phase 8 NetworkManager | OnlineRoomPeer READY -> %s" % code)
+
+
+func _on_online_transport_status(status_text: String, _direct_udp_count: int) -> void:
+	online_transport_text = status_text
+	if _online_peer != null:
+		online_room_code = _online_peer.room_code
+		online_relay_ready = _online_peer.is_relay_connected
+	host_addresses_updated.emit()
+
+
 func disconnect_network() -> void:
 	_stop_lan_broadcaster()
 	_cleanup_upnp_mapping()
+	if _online_peer != null:
+		_online_peer.close()
 	if multiplayer.has_multiplayer_peer():
 		multiplayer.multiplayer_peer = null
+	_online_peer = null
+	is_using_online_peer = false
+	online_room_code = ""
+	online_relay_ready = false
+	online_transport_text = ""
 	mode = Mode.SOLO
 	is_client_connected = false
 	is_client_connecting = false
@@ -303,14 +406,24 @@ func _on_connected_to_server() -> void:
 
 
 func _on_connection_failed() -> void:
-	var failed_addr: String = "%s:%d" % [target_ip, listen_port]
+	call_deferred("_handle_connection_failed_deferred")
+
+
+func _handle_connection_failed_deferred() -> void:
+	var failed_addr: String = online_room_code if is_using_online_peer else ("%s:%d" % [target_ip, listen_port])
+	var reason: String = _online_peer.failure_reason if (is_using_online_peer and _online_peer != null and not _online_peer.failure_reason.is_empty()) else ""
 	print("Phase 6 NetworkManager | Connection to %s failed. Returning to SOLO." % failed_addr)
 	_suppress_idle_status_once = true
 	disconnect_network()
-	connection_status_changed.emit(&"failed", "Impossibile raggiungere %s. Verifica codice, stanza aperta e Wi-Fi/VPN." % failed_addr)
+	var msg: String = reason if not reason.is_empty() else ("Impossibile raggiungere %s. Verifica che il tuo amico abbia la stanza aperta." % failed_addr)
+	connection_status_changed.emit(&"failed", msg)
 
 
 func _on_server_disconnected() -> void:
+	call_deferred("_handle_server_disconnected_deferred")
+
+
+func _handle_server_disconnected_deferred() -> void:
 	print("Phase 6 NetworkManager | Host disconnected. Returning to SOLO.")
 	_suppress_idle_status_once = true
 	disconnect_network()
@@ -502,14 +615,18 @@ func _refresh_comms_consoles() -> void:
 
 func _on_comms_host_requested() -> void:
 	if mode == Mode.SOLO:
-		start_host(listen_port)
+		start_online_host()
 	else:
 		disconnect_network()
 
 
 func _on_comms_join_requested() -> void:
 	if mode == Mode.SOLO:
-		start_client(target_ip, listen_port)
+		var decoded: Dictionary = SteamLobbyManager.decode_room_code(target_ip)
+		if bool(decoded.get("valid", false)):
+			join_from_decoded(decoded)
+		else:
+			start_client(target_ip, listen_port)
 	elif mode == Mode.CLIENT:
 		disconnect_network()
 
@@ -856,15 +973,24 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	# Online peer fast failure guard (e.g. JOIN_REJECT / unreachable broker)
+	if is_using_online_peer and _online_peer != null and mode == Mode.CLIENT and is_client_connecting and not is_client_connected:
+		if _online_peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+			var err_msg: String = _online_peer.failure_reason if not _online_peer.failure_reason.is_empty() else "Impossibile entrare nella stanza."
+			_suppress_idle_status_once = true
+			disconnect_network()
+			connection_status_changed.emit(&"failed", err_msg)
+			return
+
 	# Client connection timeout guard so UI never hangs indefinitely
 	if mode == Mode.CLIENT and is_client_connecting and not is_client_connected:
 		_connect_timeout_timer -= delta
 		if _connect_timeout_timer <= 0.0:
-			var timed_out_addr: String = "%s:%d" % [target_ip, listen_port]
+			var timed_out_addr: String = online_room_code if is_using_online_peer else ("%s:%d" % [target_ip, listen_port])
 			print("Phase 6 NetworkManager | Connection timeout to %s" % timed_out_addr)
 			_suppress_idle_status_once = true
 			disconnect_network()
-			connection_status_changed.emit(&"failed", "Tempo scaduto (%s). Verifica codice, stanza aperta e Wi-Fi/VPN." % timed_out_addr)
+			connection_status_changed.emit(&"failed", "Tempo scaduto (%s). Verifica che il tuo amico abbia aperto la stanza." % timed_out_addr)
 
 	# Host LAN beacon broadcast
 	if mode == Mode.HOST and _lan_broadcaster != null:
@@ -886,6 +1012,16 @@ func get_host_address_options() -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
 	var seen: Dictionary = {}
 
+	# 0. Zero-config Cloud + STUN UDP P2P room code (works through CGNAT, MAP-E, Iliad, no UPnP)
+	if is_using_online_peer:
+		options.append({
+			"tag": &"cloud",
+			"label": "INTERNET & WI-FI",
+			"code": online_room_code,
+			"ip": online_transport_text if not online_transport_text.is_empty() else "CLOUD + P2P",
+			"hint": "Funziona subito da case/operatori diversi (Iliad, Fastweb, TIM, Hotspot) senza aprire porte sul router!",
+		})
+
 	# 1. UPnP external IP (direct Internet co-op without manual port forwarding)
 	if upnp_status == &"mapped" and _is_valid_ipv4(upnp_external_ip) and not seen.has(upnp_external_ip):
 		seen[upnp_external_ip] = true
@@ -896,18 +1032,20 @@ func get_host_address_options() -> Array[Dictionary]:
 			"hint": "UPnP attivo sul router: il tuo amico può entrare da casa sua con questo codice!",
 		})
 
-	# 2. Local VPN / LAN IPv4 addresses
+	# 2. Local VPN / Real LAN / Virtual Bridge IPv4 addresses
 	var vpn_ips: Array[String] = []
 	var lan_ips: Array[String] = []
+	var virt_ips: Array[String] = []
 	for raw_addr: String in IP.get_local_addresses():
 		var ip_s: String = raw_addr.strip_edges()
 		if not _is_valid_ipv4(ip_s):
 			continue
 		if ip_s.begins_with("127.") or ip_s.begins_with("169.254.") or ip_s == "0.0.0.0":
 			continue
-		if ip_s == "172.17.0.1" or ip_s == "172.18.0.1":
-			continue # Skip default Docker bridges
-		if _is_vpn_ipv4(ip_s):
+		if _is_virtual_bridge_ipv4(ip_s):
+			if not virt_ips.has(ip_s):
+				virt_ips.append(ip_s)
+		elif _is_vpn_ipv4(ip_s):
 			if not vpn_ips.has(ip_s):
 				vpn_ips.append(ip_s)
 		else:
@@ -934,15 +1072,24 @@ func get_host_address_options() -> Array[Dictionary]:
 				"hint": "Funziona subito sulla stessa rete Wi-Fi/LAN (oppure il tuo amico ti vede in automatico).",
 			})
 
-	# 3. Public IP fallback (when router doesn't have UPnP enabled)
-	var pub_ip: String = public_ip_external if _is_valid_ipv4(public_ip_external) else (upnp_external_ip if _is_valid_ipv4(upnp_external_ip) else "")
-	if not pub_ip.is_empty() and not seen.has(pub_ip):
-		seen[pub_ip] = true
+	# 3. Public IP fallback (only when hosting direct ENet without UPnP)
+	if not is_using_online_peer:
+		var pub_ip: String = public_ip_external if _is_valid_ipv4(public_ip_external) else (upnp_external_ip if _is_valid_ipv4(upnp_external_ip) else "")
+		if not pub_ip.is_empty() and not seen.has(pub_ip):
+			seen[pub_ip] = true
+			options.append({
+				"tag": &"public",
+				"label": "INTERNET (IP PUBBLICO)",
+				"ip": pub_ip,
+				"hint": "Richiede porta %d UDP aperta sul router. Senza toccare il router, usa Tailscale gratis." % listen_port,
+			})
+
+	if options.is_empty() and not virt_ips.is_empty():
 		options.append({
-			"tag": &"public",
-			"label": "INTERNET (IP PUBBLICO)",
-			"ip": pub_ip,
-			"hint": "Richiede porta %d UDP aperta sul router. Senza toccare il router, usa Tailscale gratis." % listen_port,
+			"tag": &"lan",
+			"label": "RETE VIRTUALE",
+			"ip": virt_ips[0],
+			"hint": "Scheda virtuale (es. VirtualBox/WSL).",
 		})
 
 	if options.is_empty():
@@ -954,6 +1101,31 @@ func get_host_address_options() -> Array[Dictionary]:
 		})
 
 	return options
+
+
+func _collect_real_lan_and_vpn_ips() -> Array[String]:
+	var res: Array[String] = []
+	for raw_addr: String in IP.get_local_addresses():
+		var ip_s: String = raw_addr.strip_edges()
+		if not _is_valid_ipv4(ip_s):
+			continue
+		if ip_s.begins_with("127.") or ip_s.begins_with("169.254.") or ip_s == "0.0.0.0" or _is_virtual_bridge_ipv4(ip_s):
+			continue
+		if not res.has(ip_s):
+			res.append(ip_s)
+	return res
+
+
+func _is_virtual_bridge_ipv4(ip_s: String) -> bool:
+	# VirtualBox Host-Only (192.168.56.x), libvirt (192.168.122.x), Docker/WSL gateways (172.17..31.x.1)
+	if ip_s.begins_with("192.168.56.") or ip_s.begins_with("192.168.122."):
+		return true
+	var parts: PackedStringArray = ip_s.split(".")
+	if parts.size() == 4 and int(parts[0]) == 172:
+		var b1: int = int(parts[1])
+		if b1 >= 17 and b1 <= 31 and int(parts[3]) == 1:
+			return true
+	return false
 
 
 func get_best_host_ip() -> String:
@@ -1066,13 +1238,15 @@ func _send_lan_beacon() -> void:
 	if _lan_broadcaster == null or mode != Mode.HOST:
 		return
 	var r_num: int = int(_main_scene.get("current_round")) if is_instance_valid(_main_scene) else 1
-	var lan_ip: String = _get_primary_lan_ip()
+	var lan_ips: Array[String] = _collect_real_lan_and_vpn_ips()
+	var lan_ip: String = lan_ips[0] if not lan_ips.is_empty() else _get_primary_lan_ip()
 	var payload: Dictionary = {
 		"magic": LAN_DISCOVERY_MAGIC,
 		"session_id": _host_session_id,
 		"host_name": _get_local_host_name(),
 		"ip": lan_ip,
 		"port": listen_port,
+		"room_code": online_room_code if is_using_online_peer else "",
 		"players": peer_slots.size(),
 		"max_players": MAX_CLIENTS + 1,
 		"round": r_num,
@@ -1080,6 +1254,13 @@ func _send_lan_beacon() -> void:
 	var bytes: PackedByteArray = JSON.stringify(payload).to_utf8_buffer()
 	_lan_broadcaster.set_dest_address("255.255.255.255", LAN_DISCOVERY_PORT)
 	_lan_broadcaster.put_packet(bytes)
+	# Directed subnet broadcasts ensure delivery even with VirtualBox/WSL virtual adapters
+	for lip: String in lan_ips:
+		var parts: PackedStringArray = lip.split(".")
+		if parts.size() == 4:
+			var sub_bcast: String = "%s.%s.%s.255" % [parts[0], parts[1], parts[2]]
+			_lan_broadcaster.set_dest_address(sub_bcast, LAN_DISCOVERY_PORT)
+			_lan_broadcaster.put_packet(bytes)
 	# Also unicast to localhost so 2 instances on the same PC discover each other seamlessly
 	_lan_broadcaster.set_dest_address("127.0.0.1", LAN_DISCOVERY_PORT)
 	_lan_broadcaster.put_packet(bytes)
@@ -1112,13 +1293,14 @@ func _poll_lan_listener() -> void:
 			"host_name": String(data.get("host_name", "SQUADRA")),
 			"ip": connect_ip,
 			"port": clampi(int(data.get("port", DEFAULT_PORT)), 1024, 65535),
+			"room_code": String(data.get("room_code", "")),
 			"players": clampi(int(data.get("players", 1)), 1, MAX_CLIENTS + 1),
 			"max_players": clampi(int(data.get("max_players", MAX_CLIENTS + 1)), 2, 4),
 			"round": maxi(int(data.get("round", 1)), 1),
 			"last_seen": now_sec,
 		}
 		var prev: Variant = _lan_lobbies.get(sid, null)
-		if prev == null or not (prev is Dictionary) or int((prev as Dictionary).get("players", -1)) != int(entry["players"]) or String((prev as Dictionary).get("ip", "")) != connect_ip:
+		if prev == null or not (prev is Dictionary) or int((prev as Dictionary).get("players", -1)) != int(entry["players"]) or String((prev as Dictionary).get("ip", "")) != connect_ip or String((prev as Dictionary).get("room_code", "")) != String(entry["room_code"]):
 			changed = true
 		_lan_lobbies[sid] = entry
 	if changed:
@@ -1157,7 +1339,7 @@ func _upnp_worker(port: int) -> void:
 	var disc: int = upnp.discover(1200, 2, "InternetGatewayDevice")
 	var mapped: bool = false
 	var ext_ip: String = ""
-	if disc == UPNP.UPNP_RESULT_SUCCESS:
+	if disc == UPNP.UPNP_RESULT_SUCCESS and upnp.get_device_count() > 0:
 		var gw: UPNPDevice = upnp.get_gateway()
 		if gw != null and gw.is_valid_gateway():
 			var map_res: int = upnp.add_port_mapping(port, port, "SottoTensioneCoop", "UDP", 0)

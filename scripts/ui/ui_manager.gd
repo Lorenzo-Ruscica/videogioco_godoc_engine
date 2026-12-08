@@ -591,7 +591,7 @@ func _build_coop_panel() -> void:
 
 	var idle_tip_panel := _make_styled_panel(CwUITheme.STEEL_PANEL, CwUITheme.STEEL_LIGHT, 14, 10)
 	var idle_tip_lbl := Label.new()
-	idle_tip_lbl.text = "Stesso Wi-Fi: il tuo amico ti vedrà anche in automatico nella scheda 'ENTRA IN STANZA'.\nCase diverse: il gioco prova ad aprire la porta da solo (UPnP), oppure usa Tailscale / Radmin VPN."
+	idle_tip_lbl.text = "Case diverse (Iliad, Fastweb, TIM, 4G/5G): funziona SUBITO con il codice stanza ST-XXXXXX, senza aprire porte sul router!\nStesso Wi-Fi: il tuo amico può anche cliccare direttamente su 'ENTRA' nella scheda 'ENTRA IN STANZA'."
 	idle_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	idle_tip_lbl.add_theme_font_override("font", CwUITheme.font_bold())
 	idle_tip_lbl.add_theme_font_size_override("font_size", 12)
@@ -790,7 +790,7 @@ func _build_coop_panel() -> void:
 	_join_code_input.custom_minimum_size = Vector2(468.0, 48.0)
 	_join_code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_join_code_input.text = ""
-	_join_code_input.placeholder_text = "Es. ST-0A2E-5509 oppure 192.168.1.15"
+	_join_code_input.placeholder_text = "Es. ST-HK7M4P oppure 192.168.1.35"
 	_join_code_input.clear_button_enabled = true
 	_style_line_edit(_join_code_input)
 	_join_code_input.text_submitted.connect(func(_new_txt: String) -> void:
@@ -937,13 +937,11 @@ func _start_coop_host() -> void:
 		return
 	_host_addr_user_picked = false
 	_selected_host_addr_idx = 0
-	var p: int = NetworkManager.DEFAULT_PORT
-	_network_manager.listen_port = p
 	var slm: Node = get_tree().get_first_node_in_group("steam_lobby_manager") if get_tree() != null else null
-	if slm != null and slm.has_method("create_steam_lobby"):
+	if slm != null and bool(slm.get("is_steam_initialized")) and slm.has_method("create_steam_lobby"):
 		slm.call("create_steam_lobby", 4, true)
 	else:
-		_network_manager.start_host(p)
+		_network_manager.start_online_host()
 	_refresh_coop_ui()
 
 
@@ -983,7 +981,10 @@ func _paste_join_code() -> void:
 		_btn_paste_code.set_appearance("✓ INCOLLATO", CwUITheme.VISOR_GREEN, true)
 	var decoded: Dictionary = SteamLobbyManager.decode_room_code(clip)
 	if bool(decoded.get("valid", false)):
-		_set_join_feedback(&"success", "✓ Codice riconosciuto (%s:%d) — Clicca 'ENTRA NELLA PARTITA'!" % [String(decoded.get("ip", "")), int(decoded.get("port", NetworkManager.DEFAULT_PORT))])
+		if String(decoded.get("mode", "direct")) == "online":
+			_set_join_feedback(&"success", "✓ Codice online %s pronto — Clicca 'ENTRA NELLA PARTITA'!" % String(decoded.get("room_code", "")))
+		else:
+			_set_join_feedback(&"success", "✓ Codice riconosciuto (%s:%d) — Clicca 'ENTRA NELLA PARTITA'!" % [String(decoded.get("ip", "")), int(decoded.get("port", NetworkManager.DEFAULT_PORT))])
 	else:
 		_set_join_feedback(&"error", String(decoded.get("error", "Codice non riconosciuto.")))
 
@@ -1003,9 +1004,15 @@ func _on_join_connect_pressed() -> void:
 		if is_instance_valid(_join_code_input):
 			_join_code_input.grab_focus()
 		return
-	var ip: String = String(decoded.get("ip", ""))
-	var port: int = int(decoded.get("port", NetworkManager.DEFAULT_PORT))
-	_connect_to_target(ip, port)
+	if String(decoded.get("mode", "direct")) == "online":
+		var rc: String = String(decoded.get("room_code", ""))
+		_set_join_feedback(&"connecting", "Ingresso nella stanza %s" % rc)
+		_network_manager.join_from_decoded(decoded)
+		_refresh_coop_ui()
+	else:
+		var ip: String = String(decoded.get("ip", ""))
+		var port: int = int(decoded.get("port", NetworkManager.DEFAULT_PORT))
+		_connect_to_target(ip, port)
 
 
 func _connect_to_target(ip: String, port: int) -> void:
@@ -1093,6 +1100,50 @@ func _refresh_coop_ui() -> void:
 func _refresh_host_code_box() -> void:
 	if not is_instance_valid(_network_manager):
 		return
+
+	if _network_manager.is_using_online_peer:
+		if is_instance_valid(_host_addr_pills_box):
+			for ch: Node in _host_addr_pills_box.get_children():
+				ch.queue_free()
+			var cloud_pill := CwWidgets.CwMiniButton.new("INTERNET & WI-FI ✓", CwUITheme.VISOR_GREEN, false, Vector2(142.0, 28.0), 11)
+			cloud_pill.is_selected = true
+			_host_addr_pills_box.add_child(cloud_pill)
+
+			var lan_off_pill := CwWidgets.CwMiniButton.new("SOLO LAN OFFLINE", CwUITheme.STEEL_LIGHT, false, Vector2(132.0, 28.0), 11)
+			lan_off_pill.is_selected = false
+			lan_off_pill.pressed.connect(func() -> void:
+				_host_addr_user_picked = false
+				_selected_host_addr_idx = 0
+				_copy_feedback_timer = 0.0
+				_network_manager.start_host(NetworkManager.DEFAULT_PORT)
+				_refresh_coop_ui()
+			)
+			_host_addr_pills_box.add_child(lan_off_pill)
+
+		var t_stat: String = _network_manager.online_transport_text
+		if is_instance_valid(_host_upnp_label):
+			_host_upnp_label.text = t_stat if not t_stat.is_empty() else ("CLOUD PRONTO ✓" if _network_manager.online_relay_ready else "CLOUD...")
+			var stat_col: Color = CwUITheme.VISOR_GREEN if (_network_manager.online_relay_ready or t_stat.contains("✓")) else CwUITheme.HAZARD_YELLOW
+			_host_upnp_label.add_theme_color_override("font_color", stat_col)
+
+		var code_online: String = _network_manager.online_room_code if _network_manager.online_relay_ready else "CONNESSIONE..."
+		if is_instance_valid(_host_code_field):
+			_host_code_field.text = code_online
+			if _copy_feedback_timer <= 0.0:
+				_style_code_display(_host_code_field, false)
+
+		if is_instance_valid(_host_code_sub_label) and _copy_feedback_timer <= 0.0:
+			if _network_manager.online_relay_ready:
+				_host_code_sub_label.text = "Stanza online attiva (%s) — Funziona su Internet (Iliad/Fastweb/TIM/4G) e Wi-Fi senza aprire porte!" % code_online
+				_host_code_sub_label.add_theme_color_override("font_color", CwUITheme.TEXT_MUTED)
+			else:
+				_host_code_sub_label.text = "Collegamento al server Cloud in corso... tra 1 secondo il codice sarà pronto."
+				_host_code_sub_label.add_theme_color_override("font_color", CwUITheme.HAZARD_YELLOW)
+
+		if is_instance_valid(_btn_copy_code) and _copy_feedback_timer <= 0.0:
+			_btn_copy_code.set_appearance("COPIA CODICE", CwUITheme.SAFETY_ORANGE, true)
+		return
+
 	_host_addr_options = _network_manager.get_host_address_options()
 	if _host_addr_options.is_empty():
 		return
@@ -1136,6 +1187,14 @@ func _refresh_host_code_box() -> void:
 				_refresh_host_code_box()
 			)
 			_host_addr_pills_box.add_child(pill)
+
+		var back_cloud := CwWidgets.CwMiniButton.new("TORNA CLOUD", CwUITheme.VISOR_GREEN, false, Vector2(104.0, 28.0), 11)
+		back_cloud.pressed.connect(func() -> void:
+			_copy_feedback_timer = 0.0
+			_network_manager.start_online_host()
+			_refresh_coop_ui()
+		)
+		_host_addr_pills_box.add_child(back_cloud)
 
 	if is_instance_valid(_host_upnp_label):
 		match _network_manager.upnp_status:
@@ -1181,7 +1240,16 @@ func _rebuild_lan_lobbies_ui(lobbies: Array[Dictionary]) -> void:
 	var shown: int = mini(lobbies.size(), 2)
 	for i: int in range(shown):
 		var card := CwWidgets.CwLanLobbyCard.new(lobbies[i])
-		card.join_clicked.connect(func(ip: String, port: int) -> void:
+		card.join_clicked.connect(func(ip: String, port: int, room_code: String) -> void:
+			if not room_code.is_empty():
+				if is_instance_valid(_join_code_input):
+					_join_code_input.text = room_code
+				var dec: Dictionary = SteamLobbyManager.decode_room_code(room_code)
+				if bool(dec.get("valid", false)):
+					_set_join_feedback(&"connecting", "Ingresso nella stanza %s" % room_code)
+					_network_manager.join_from_decoded(dec)
+					_refresh_coop_ui()
+					return
 			if is_instance_valid(_join_code_input):
 				_join_code_input.text = SteamLobbyManager.encode_room_code(ip, port)
 			_connect_to_target(ip, port)

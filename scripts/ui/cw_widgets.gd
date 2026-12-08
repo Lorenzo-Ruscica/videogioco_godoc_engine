@@ -429,11 +429,12 @@ class CwMiniButton extends Control:
 
 
 class CwLanLobbyCard extends Control:
-	signal join_clicked(ip: String, port: int)
+	signal join_clicked(ip: String, port: int, room_code: String)
 
 	var lobby_name: String = "STANZA"
 	var lobby_ip: String = ""
 	var lobby_port: int = 7777
+	var lobby_room_code: String = ""
 	var player_count: int = 1
 	var max_players: int = 4
 	var round_num: int = 1
@@ -445,6 +446,7 @@ class CwLanLobbyCard extends Control:
 		lobby_name = String(info.get("host_name", "SQUADRA"))
 		lobby_ip = String(info.get("ip", "127.0.0.1"))
 		lobby_port = int(info.get("port", 7777))
+		lobby_room_code = String(info.get("room_code", ""))
 		player_count = int(info.get("players", 1))
 		max_players = int(info.get("max_players", 4))
 		round_num = int(info.get("round", 1))
@@ -473,7 +475,7 @@ class CwLanLobbyCard extends Control:
 					_down = false
 					if CwWidgets.on_click_sfx.is_valid():
 						CwWidgets.on_click_sfx.call(false)
-					join_clicked.emit(lobby_ip, lobby_port)
+					join_clicked.emit(lobby_ip, lobby_port, lobby_room_code)
 					queue_redraw()
 				accept_event()
 
@@ -484,7 +486,8 @@ class CwLanLobbyCard extends Control:
 		CwUITheme.draw_chamfer_plate(self, r, fill, CwUITheme.VISOR_GREEN if _hovered else CwUITheme.INK_BLACK, 2.6, 8.0, Vector2(3.0, 3.0), CwUITheme.VISOR_GREEN, false)
 		draw_circle(Vector2(r.position.x + 24.0, r.position.y + r.size.y * 0.5), 5.5, CwUITheme.VISOR_GREEN)
 		draw_string(CwUITheme.font_black(), Vector2(r.position.x + 38.0, r.position.y + 20.0), "STANZA DI %s" % lobby_name, HORIZONTAL_ALIGNMENT_LEFT, 320.0, 14, CwUITheme.PAPER_CREAM)
-		draw_string(CwUITheme.font_mono(), Vector2(r.position.x + 38.0, r.position.y + 36.0), "%s · TURNO #%02d · %d/%d GIOCATORI" % [lobby_ip, round_num, player_count, max_players], HORIZONTAL_ALIGNMENT_LEFT, 420.0, 11, CwUITheme.TEXT_MUTED)
+		var sub_addr: String = ("%s (%s)" % [lobby_room_code, lobby_ip]) if not lobby_room_code.is_empty() else lobby_ip
+		draw_string(CwUITheme.font_mono(), Vector2(r.position.x + 38.0, r.position.y + 36.0), "%s · TURNO #%02d · %d/%d GIOCATORI" % [sub_addr, round_num, player_count, max_players], HORIZONTAL_ALIGNMENT_LEFT, 420.0, 11, CwUITheme.TEXT_MUTED)
 		var pill := Rect2(r.end.x - 108.0, r.position.y + 8.0, 96.0, r.size.y - 16.0)
 		CwUITheme.draw_chamfer_plate(self, pill, CwUITheme.VISOR_GREEN, CwUITheme.INK_BLACK, 2.2, 6.0, Vector2(2.0, 2.0), Color(0, 0, 0, 0), false)
 		draw_string(CwUITheme.font_black(), Vector2(pill.position.x + 6.0, pill.position.y + pill.size.y * 0.67), "ENTRA", HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 12.0, 13, CwUITheme.INK_BLACK)

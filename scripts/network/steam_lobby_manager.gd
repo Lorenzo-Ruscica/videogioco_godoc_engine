@@ -92,9 +92,9 @@ func _process(_delta: float) -> void:
 
 func create_steam_lobby(max_members: int = MAX_LOBBY_MEMBERS, public_lobby: bool = true) -> void:
 	if not is_steam_initialized or _steam == null:
-		# Fallback cleanly onto ENet Host
+		# Fallback cleanly onto zero-config OnlineRoomPeer Host
 		if is_instance_valid(_network_manager):
-			_network_manager.start_host(_network_manager.listen_port)
+			_network_manager.start_online_host()
 		return
 	var lobby_type: int = 2 if public_lobby else 1 # LOBBY_TYPE_PUBLIC=2, FRIENDS_ONLY=1
 	if _steam.has_method("createLobby"):
@@ -133,8 +133,7 @@ func open_invite_overlay() -> bool:
 			return true
 	# Copy room code when Steam overlay is not active
 	if is_instance_valid(_network_manager):
-		var host_ip: String = _network_manager.get_best_host_ip()
-		var code: String = encode_room_code(host_ip, _network_manager.listen_port)
+		var code: String = _network_manager.online_room_code if (_network_manager.is_using_online_peer and not _network_manager.online_room_code.is_empty()) else encode_room_code(_network_manager.get_best_host_ip(), _network_manager.listen_port)
 		if DisplayServer.get_name() != "headless":
 			DisplayServer.clipboard_set(code)
 			if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD_PRIMARY):
@@ -246,36 +245,61 @@ static func _is_hex_string(s: String) -> bool:
 	return true
 
 
+static func _is_online_token6(tok: String) -> bool:
+	if tok.length() != 6:
+		return false
+	if MqttWsClient.broker_index_for_code(tok.substr(0, 1)) < 0:
+		return false
+	for i: int in range(tok.length()):
+		if OnlineRoomPeer.CODE_ALPHABET.find(tok.substr(i, 1)) == -1:
+			return false
+	return true
+
+
 static func decode_room_code(raw: String) -> Dictionary:
 	var cleaned: String = raw.strip_edges().replace("\"", "").replace("'", "")
 	if cleaned.is_empty():
-		return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Inserisci il codice stanza o l'IP dell'amico."}
+		return {"mode": "direct", "room_code": "", "room_token": "", "ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Inserisci il codice stanza o l'IP dell'amico."}
 
-	# Extract ST-... token even if pasted inside a chat message (e.g. "Codice: ST-0A2E-5509")
+	# Extract ST-... token even if pasted inside a chat message (e.g. "Codice: ST-HK7M4P")
 	var upper: String = cleaned.to_upper()
 	var st_idx: int = upper.find("ST-")
 	if st_idx >= 0:
 		var token: String = upper.substr(st_idx).strip_edges()
-		var sp_idx: int = token.find(" ")
-		if sp_idx > 0:
-			token = token.substr(0, sp_idx)
+		for sep: String in [" ", "\n", "\r", "\t", ",", ";"]:
+			var sep_idx: int = token.find(sep)
+			if sep_idx > 0:
+				token = token.substr(0, sep_idx)
 		var segs: PackedStringArray = token.split("-")
+
+		# Cloud Online format: ST-XXXXXX (6 chars, first char selects broker H/E/M)
+		if segs.size() == 2 and _is_online_token6(segs[1]):
+			return {
+				"mode": "online",
+				"room_code": "ST-" + segs[1],
+				"room_token": segs[1],
+				"ip": "",
+				"port": NetworkManager.DEFAULT_PORT,
+				"valid": true,
+				"error": "",
+			}
+
 		var hex_ip: String = ""
 		var port_val: int = NetworkManager.DEFAULT_PORT
 
-		# Short format: ST-AABB-CCDD or ST-AABB-CCDD-PPPP
+		# Legacy short format: ST-AABB-CCDD or ST-AABB-CCDD-PPPP
 		if segs.size() >= 3 and segs[1].length() == 4 and segs[2].length() == 4:
 			hex_ip = segs[1] + segs[2]
 			if segs.size() >= 4 and not segs[3].is_empty():
 				if segs[3].length() != 4 or not _is_hex_string(segs[3]):
-					return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
+					return {"mode": "direct", "room_code": "", "room_token": "", "ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
 				port_val = clampi(("0x" + segs[3]).hex_to_int(), 1024, 65535)
 		# Legacy format: ST-AABBCCDD-PPPP or ST-AABBCCDD
 		elif segs.size() >= 2 and segs[1].length() == 8:
 			hex_ip = segs[1]
 			if segs.size() >= 3 and not segs[2].is_empty():
 				if segs[2].length() != 4 or not _is_hex_string(segs[2]):
-					return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
+					return {"mode": "direct", "room_code": "", "room_token": "", "ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Porta nel codice stanza non valida."}
 				port_val = clampi(("0x" + segs[2]).hex_to_int(), 1024, 65535)
 
 		if hex_ip.length() == 8 and _is_hex_string(hex_ip):
@@ -283,18 +307,33 @@ static func decode_room_code(raw: String) -> Dictionary:
 			var b1: int = ("0x" + hex_ip.substr(2, 2)).hex_to_int()
 			var b2: int = ("0x" + hex_ip.substr(4, 2)).hex_to_int()
 			var b3: int = ("0x" + hex_ip.substr(6, 2)).hex_to_int()
-			return {"ip": "%d.%d.%d.%d" % [b0, b1, b2, b3], "port": port_val, "valid": true, "error": ""}
-		return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Codice stanza non valido. Esempio: ST-0A2E-5509"}
+			return {"mode": "direct", "room_code": "", "room_token": "", "ip": "%d.%d.%d.%d" % [b0, b1, b2, b3], "port": port_val, "valid": true, "error": ""}
+		return {"mode": "direct", "room_code": "", "room_token": "", "ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Codice stanza non valido. Esempio: ST-HK7M4P"}
+
+	# Bare 6-char online token without ST- prefix
+	if upper.find(".") == -1 and upper.find(":") == -1 and _is_online_token6(upper):
+		return {
+			"mode": "online",
+			"room_code": "ST-" + upper,
+			"room_token": upper,
+			"ip": "",
+			"port": NetworkManager.DEFAULT_PORT,
+			"valid": true,
+			"error": "",
+		}
 
 	# Direct IP:PORT or IP / hostname
 	var colon_parts: PackedStringArray = cleaned.split(":")
 	if colon_parts.size() == 2 and not colon_parts[0].is_empty() and colon_parts[1].is_valid_int():
 		return {
+			"mode": "direct",
+			"room_code": "",
+			"room_token": "",
 			"ip": colon_parts[0].strip_edges(),
 			"port": clampi(int(colon_parts[1]), 1024, 65535),
 			"valid": true,
 			"error": "",
 		}
 	if cleaned.find(" ") == -1:
-		return {"ip": cleaned, "port": NetworkManager.DEFAULT_PORT, "valid": true, "error": ""}
-	return {"ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Formato non riconosciuto. Incolla il codice ST-... oppure un IP."}
+		return {"mode": "direct", "room_code": "", "room_token": "", "ip": cleaned, "port": NetworkManager.DEFAULT_PORT, "valid": true, "error": ""}
+	return {"mode": "direct", "room_code": "", "room_token": "", "ip": "", "port": NetworkManager.DEFAULT_PORT, "valid": false, "error": "Formato non riconosciuto. Incolla il codice ST-XXXXXX oppure un IP."}
