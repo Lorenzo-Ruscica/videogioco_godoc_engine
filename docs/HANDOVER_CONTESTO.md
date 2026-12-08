@@ -12,8 +12,8 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
   3. **Obiettivo finale:** riattivare la **Turbina Centrale** nella `TurbineHall`.
   4. **Estrazione (Fase 5):** conto alla rovescia post-riattivazione con **frenesia delle entità** e rientro allo spawn per vincere/passare al round successivo.
 - **Abbattimento / Cattura:** `DOWNED` (`20s` finestra di rianimazione tenendo premuto `E` per `3s`) -> `ELIMINATED` per il round corrente -> respawn automatico al round successivo.
-- **Interfaccia 100% Diegetica (ZERO HUD 2D):** nessuna barra o testo 2D a schermo; tutto è fisico 3D (manometro con lancetta vibrante, LED su torcia/walkie/prese/cabine, visiera reattiva, evidenziazione sugli oggetti guardati).
-- **Architettura Multiplayer-First:** logica pronta per host-authoritative (ENet in Fase 6, Steam Lobby/P2P in Fase 8).
+- **Interfaccia Ibrida (Diegetica 3D + UI/HUD Cel-Shaded *Content Warning* / *PEAK*):** feedback diegetici fisici in 3D (manometro con lancetta vibrante, LED su torcia/walkie/prese/cabine, visiera reattiva, evidenziazione sugli oggetti guardati) affiancati da Menù Principale 3D, Pausa (`ESC`), pannello Co-op a 2 schede, Impostazioni persistenti e HUD stilizzata vettoriale (`UIManager`, `GameHUD`, attivabile/disattivabile nelle Impostazioni).
+- **Architettura Multiplayer-First:** host-authoritative ENet (`7777 UDP`) con LAN auto-discovery (`47777 UDP`), UPnP automatico, codici stanza corti `ST-XXXX-XXXX` e predisposizione `SteamLobbyManager` (GodotSteam P2P se il plugin nativo verrà aggiunto in `addons/`).
 
 ---
 
@@ -28,7 +28,7 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 
 ---
 
-## 3. Stato Attuale — Tutte le 8 Fasi Completate (Versione 1.0 Release-Ready · 0 Errori / 0 Warning)
+## 3. Stato Attuale — Tutte le 8 Fasi Completate (`v1.1.0` Release Pubblicata · 0 Errori / 0 Warning)
 
 ### Controlli Attuali (InputMap salvato in `project.godot`)
 - `WASD` movimento, `Shift` corsa (rumorosa), `Spazio` salto
@@ -104,8 +104,18 @@ Questo documento riassume **tutte le decisioni, l'architettura, lo stato attuale
 
 ---
 
-## 5. Stato Finale & Comandi Build PC
-Tutte le fasi **1 → 8** (inclusa l'interfaccia grafica completa stile *Content Warning* / *PEAK*) sono completate e verificate:
-- Per giocare o testare in **Co-op**: usa il Menù Principale (`OSPITA CO-OP` / `UNISCITI`) o la `CoopCommsConsole` nello `SpawnBay` / `F7` Host / `F8` Join / codici stanza `ST-...`.
-- Per generare la build PC (`build/linux/` e `build/windows/`): esegui `./build_pc.sh` (per l'eseguibile `.exe` Windows assicurati prima di aver installato i template di esportazione Godot `4.7.2.stable` tramite `Editor -> Gestisci modelli di esportazione`).
-- Se vuoi salvare tutto su GitHub per sincronizzare un altro PC: esegui `git add`, `git commit` e `git push origin main`.
+## 5. Stato Ultima Sessione (Passaggio all'Altro PC) & Comandi Build PC
+Tutte le fasi **1 → 8** + **UI/HUD completa** + **Co-op UX Overhaul (`v1.1.0`)** sono completate, verificate e sincronizzate su GitHub:
+- **GitHub Release Windows pubblicata (`v1.1.0`):** `https://github.com/Lorenzo-Ruscica/videogioco_godoc_engine/releases/tag/v1.1.0` (asset `SottoTensione_Windows_x64.zip`, `41 MB`, contenente `SottoTensione.exe` + `steam_appid.txt` pronti da estrarre e avviare senza Godot).
+- **Co-op v1.1 pronto al playtest:**
+  - `1. CREA STANZA (HOST)`: guida in 3 passaggi, `APRI STANZA CO-OP`, codice corto `ST-XXXX-XXXX` sull'IP reale (`WI-FI / LAN`, `VPN` Tailscale/Radmin, `INTERNET` con UPnP automatico), pulsante `COPIA CODICE` (`✓ COPIATO!`) e slot squadra `1/4..4/4` live.
+  - `2. ENTRA IN STANZA (AMICO)`: campo pulito + pulsante `INCOLLA` + ricerca automatica partite sul Wi-Fi (`UDP 47777`) per entrare con 1 clic + errori/timeout chiari (`8s`).
+  - Nota: in `addons/` è presente solo `addons/godot_ai` (il binario C++ `GodotSteam` non è ancora installato; per giocare da reti diverse senza aprire porte sul router, il metodo più immediato è **UPnP automatico** oppure **Tailscale / Radmin VPN**).
+- **Prossimi passi suggeriti sull'altro PC:**
+  1. `git pull origin main` e apertura progetto in Godot `4.7.2-stable`.
+  2. Playtest Co-op reale tra due PC (Linux ↔ Windows) per verificare gameplay, voce 3D, walkie-talkie ed entità in sessione reale.
+  3. Eventuali rifiniture di gameplay, bilanciamento o integrazione opzionale del binario nativo `GodotSteam` per inviti Steam senza IP.
+- **Comandi utili:**
+  - Rigenerare build Linux + Windows `.exe`/`.zip`: `./build_pc.sh` (richiede i template Godot `4.7.2.stable`).
+  - Verifica rapida headless: `godot --headless --path . --quit`.
+  - Sincronizzazione su GitHub: aggiorna prima questo file e `docs/ROADMAP.md`, poi `git add -A && git commit && git push origin main`.

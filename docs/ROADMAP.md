@@ -3,7 +3,7 @@
 ## Scelte di Design Confermate
 - **Visuale:** Prima persona (`Camera3D`), con corpo/tuta isolante, casco color-coded e visiera LED su layer visivo separato per i compagni e le telecamere esterne.
 - **Cattura / Abbattimento:** Il giocatore entra in stato `DOWNED` con finestra di rianimazione (20s, tenendo premuto `E` per 3s); allo scadere diventa `ELIMINATED` per il round corrente e rivive all'inizio del round successivo.
-- **Interfaccia 100% Diegetica (No HUD):** Nessuna barra o testo 2D su schermo; feedback solo tramite LED fisici, manometri analogici, visiere ed evidenziazione emissiva sugli oggetti guardati.
+- **Interfaccia Ibrida (Diegetica 3D + UI/HUD Cel-Shaded *Content Warning* / *PEAK*):** feedback fisici 3D (LED, manometri analogici, visiere, highlight emissivi) integrati con Menù Principale 3D, Pausa (`ESC`), pannello Co-op a 2 schede, Impostazioni persistenti e HUD stilizzata (`UIManager`, `GameHUD`, attivabile/disattivabile nelle Impostazioni).
 - **Architettura Multiplayer-First:** Logica host-authoritative pronta per rete locale ENet (Fase 6) e Steam Lobby / P2P (Fase 8).
 
 ---
